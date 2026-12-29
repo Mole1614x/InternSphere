@@ -1,4 +1,5 @@
 import Departments from '../management/Departments.jsx';
+import Interns from '../management/Interns.jsx';
 import { ArrowLeft } from 'lucide-react';
 import { Link, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import { internNav, adminNav } from '../../features/workspace/navigation.js';
@@ -15,6 +16,7 @@ export default function WorkspaceSection() {
   const config = (role === 'intern' ? internNav : adminNav).find((item) => item.path === section);
   if (!config) return <GlassCard className="secondary-panel"><h1>Page not found</h1><Link className="text-link" to={base}>Back to dashboard</Link></GlassCard>;
 
+  if (section === 'interns' && role === 'admin' && !preview) return <Interns />;
   if (section === 'departments' && role === 'admin' && !preview) return <Departments />;
   if (section === 'departments' && role === 'admin') {
     const all = admin.snapshot?.departments || [];
