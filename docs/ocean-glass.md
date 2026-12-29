@@ -38,7 +38,7 @@ movement. The spring-like easing settles without overshoot.
   React measures the active link on route changes and ResizeObserver updates it
   on layout changes; CSS interpolates the transform.
 - Dynamic Island: the compact pill keeps its original geometry. A grid-row
-  transition reveals the panel inside a fixed top-centre surface; dashboard geometry stays unchanged. The advanced Island adds a role-scoped priority queue and a single satellite.
+  transition reveals the panel inside a fixed top-centre surface; dashboard geometry stays unchanged. The advanced Island adds a role-scoped priority queue and a single satellite. New critical/urgent notices automatically morph into a bounded contextual panel, then shrink without a click; ongoing updates stay compact and manually opened details are never interrupted.
 - Progress: the fill scales from the left and the comet translates across the
   same fraction on a separate layer. Both share duration and easing, preserving
   the numeric/ARIA value, including zero and full progress.

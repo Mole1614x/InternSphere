@@ -15,7 +15,8 @@ flowchart TD
   QUEUE --> PRIMARY["Primary activity"]
   QUEUE --> SECONDARY["One secondary satellite"]
   QUEUE --> EXPANDED["Expanded activity list"]
-  PRIMARY --> UI["Shared DynamicIsland + CSS motion"]
+  PRIMARY --> PRESENT["Presentation reducer: compact / timed notice / details"]
+  PRESENT --> UI["Shared DynamicIsland + CSS motion"]
   SECONDARY --> UI
   EXPANDED --> UI
 ```
@@ -47,18 +48,44 @@ At most 50 producer activities are retained. The highest priority is displayed f
 ```mermaid
 stateDiagram-v2
   [*] --> Compact
+  Compact --> Notification: new urgent or critical event
+  Notification --> Notification: higher-priority unshown event
+  Notification --> Compact: timeout / expiry / outside / Escape / route
+  Notification --> Expanded: activate trigger
   Compact --> Expanded: toggle / activate satellite
   Expanded --> Compact: toggle / outside / Escape / route
-  Compact --> Compact: higher-priority event / expiry
-  Expanded --> Expanded: update details
+  Compact --> Compact: routine progress / already shown notice
+  Expanded --> Expanded: update details without interruption
 ```
+
+### Event-driven presentation
+
+The presentation reducer and hook are deliberately separate from the activity
+queue. P0 critical notices reveal a short 6.5-second panel, P1 urgent notices
+4.5 seconds, and P2-or-higher success notices 3 seconds, bounded by each event's
+expiry. A new higher-priority eligible event can interrupt an existing reveal.
+A stable ID/start/priority key prevents repeated data refreshes or progress
+updates from reopening it. After the short reveal, the outstanding event still
+appears in the compact pill until it expires or is dismissed; the next eligible
+activity resumes automatically. Routine progress and P3/P4 events remain compact.
+
+Manual details always take precedence over automatic reveals. The timed notice
+does not steal focus or contain disappearing interactive controls; a polite
+status announcement communicates the message and the existing trigger opens
+full details. Escape and outside clicks collapse it early. The secondary
+satellite merges out during the reveal and reappears when compact. Different
+notice priorities use different target widths and adaptive height, capped by
+the viewport. No additional animation dependency is necessary: browser-native
+spring easing and concurrent grid transitions support interruptible morphing
+within the fixed overlay. Reduced-motion preferences remove the animation but
+retain the notification timing and content.
 
 ## What is real now
 
 - **Admin:** registered, enabled and disabled intern accounts, department counts and enabled-account percentage with red comet. **Account enablement is not attendance or a live working session.** Links lead to the real read-only department view and settings; no fabricated leave or review counts.
 - **Intern:** actual calendar-day count, completed/remaining days and internship progress from the authenticated profile. No attendance, work timer or assessment schedule is fabricated.
 - **Both:** connection warnings, clock, priority-aware activity UI, keyboard interactions and reduced motion. The admin snapshot refreshes every 45 seconds only when visible and online, on focus/reconnection, or manual refresh; at most one request is in flight with an abort timeout. Last known counts are labeled stale on failure. The provider retains activity state on navigation.
-- **Design preview only:** fictional department and work figures, plus an explicit “Try sample activities” control to exercise temporary urgent notices, satellite, expiry and dismissal.
+- **Design preview only:** fictional department and work figures, plus an explicit “Try sample activities” control in both role previews which collapses the manually opened panel and triggers a timed assessment notice, then demonstrates the satellite and restores the queued sample review/work activity. Production only reveals real connectivity notices or events published by authorized modules.
 
 ## Motion and performance
 
@@ -79,7 +106,7 @@ Never synthesize production events to fill empty cards. The mock preview is expl
 
 ## Verification
 
-Unit tests cover normalization, scope, ordering, deduplication, expiry, dismissal and snapshot validation. Playwright covers role-specific views, overlay geometry, satellite and temporary priority restoration, dark preference, 12-hour clock, reduced motion, mobile, and real/mock API integration. PostgreSQL integration tests exercise authorization, actual department counts and account deactivation. Physical refresh-rate and extended hardware profiling remain device-specific.
+Unit tests cover normalization, scope, ordering, deduplication, expiry, dismissal, snapshot validation and the independent presentation reducer (timing, deduplication, preemption, manual override and recurring connection loss). Playwright covers role-specific views, automatic notification growth/shrink, priority interruption, focus and layout stability, satellite and temporary priority restoration, dark preference, 12-hour clock, reduced motion, mobile, and real/mock API integration. PostgreSQL integration tests exercise authorization, actual department counts and account deactivation. Physical refresh-rate and extended hardware profiling remain device-specific.
 
 ### Local profiling (29 December 2026)
 

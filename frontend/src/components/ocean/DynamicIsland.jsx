@@ -2,6 +2,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Activity, AlertTriangle, CalendarDays, Check, ChevronRight, UsersRound, WifiOff, X } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useIslandActivities } from '../../features/island/ActivityProvider.jsx';
+import useIslandPresentation from '../../features/island/useIslandPresentation.js';
+import { activityKey } from '../../features/island/presentation.js';
 import { percentage } from '../../features/workspace/progress.js';
 import ProgressBar from './ProgressBar.jsx';
 import LiveClock from './LiveClock.jsx';
@@ -31,13 +33,16 @@ function ActivityList({ items, base, close, dismiss }) {
   </ul>;
 }
 
-function AdminDetails({ base, close }) {
-  const { admin, preview, scope, role, activities, publish, dismiss } = useIslandActivities();
+function AdminDetails({ base, close, startSample }) {
+  const { admin, preview, scope, role, activities, publish, dismiss, cancel } = useIslandActivities();
   const snapshot = admin.snapshot;
   const alerts = activities.filter((a) => a.id !== 'overview');
   function demonstrate() {
     const now = Date.now();
     // Explicitly invoked, fictional fixture events; never use in authenticated mode.
+    startSample();
+    cancel('demo-deadline');
+    cancel('demo-review');
     publish({ scope, role, id: 'demo-review', source: 'preview', type: 'notice', priority: 2,
       title: '6 project reviews pending', compact: '6 reviews pending', description: 'Sample review queue', tone: 'neutral', dismissible: true, route: 'projects' });
     publish({ scope, role, id: 'demo-deadline', source: 'preview', type: 'warning', priority: 1,
@@ -78,8 +83,20 @@ function AdminDetails({ base, close }) {
   </>;
 }
 
-function InternDetails({ data, base, close }) {
-  const { progress, activities, dismiss, preview } = useIslandActivities();
+function InternDetails({ data, base, close, startSample }) {
+  const { progress, activities, dismiss, preview, scope, role, publish, cancel } = useIslandActivities();
+  function demonstrate() {
+    const now = Date.now();
+    startSample();
+    cancel('demo-assessment');
+    cancel('demo-work');
+    publish({ scope, role, id: 'demo-work', source: 'preview', type: 'progress', priority: 2,
+      title: 'Sample working hours', compact: 'Working · 4.5 / 8 h', description: 'Sample productive work progress',
+      tone: 'green', progress: 56, dismissible: true, route: 'work-hours' });
+    publish({ scope, role, id: 'demo-assessment', source: 'preview', type: 'warning', priority: 1,
+      title: 'Upcoming assessment', compact: 'Assessment due', description: 'Sample Meriton AI reminder · Day 30',
+      tone: 'amber', dismissible: true, route: 'assessments', expiresAt: now + 12000 });
+  }
   return <>
     {progress ? <>
       <div className="island-detail-grid">
@@ -99,15 +116,22 @@ function InternDetails({ data, base, close }) {
       </div>}
       {!preview && <Link className="island-profile-link" to={base + '/profile'} onClick={close}>Internship profile <ChevronRight size={15} /></Link>}
     </> : <p className="island-muted">Internship profile not configured. Contact your administrator.</p>}
+    {preview && <div className="island-section">
+      <button type="button" className="island-inline-action" onClick={demonstrate}>Try sample activities</button>
+    </div>}
     <ActivityList items={activities.filter((a) => a.id !== 'overview')} base={base} close={close} dismiss={dismiss} />
   </>;
 }
 
 export default function DynamicIsland({ data, base }) {
   const { role, primary, secondary, activities } = useIslandActivities();
-  const [expanded, setExpanded] = useState(false);
+  const { pathname } = useLocation();
+  const { state: presentation, close, open, toggle } = useIslandPresentation(activities, primary, pathname);
+  const expanded = presentation.mode === 'details';
+  const peeking = presentation.mode === 'notification';
+  const peek = presentation.peekActivity;
   const [lastSatellite, setLastSatellite] = useState(null);
-  const satelliteVisible = Boolean(secondary && !expanded);
+  const satelliteVisible = Boolean(secondary && !expanded && !peeking);
   const satellite = secondary ?? lastSatellite;
   useEffect(() => {
     if (secondary) setLastSatellite(secondary);
@@ -117,10 +141,10 @@ export default function DynamicIsland({ data, base }) {
   const content = useRef(null);
   const surface = useRef(null);
   const panelId = useId();
-  const { pathname } = useLocation();
-
-  // Route changes close the overlay, never the underlying activity queue.
-  useEffect(() => setExpanded(false), [pathname]);
+  function startSample() {
+    close();
+    trigger.current?.focus();
+  }
 
   useLayoutEffect(() => {
     const node = content.current;
@@ -139,15 +163,15 @@ export default function DynamicIsland({ data, base }) {
   }, [primary.id, primary.compact]);
 
   useEffect(() => {
-    if (!expanded) return undefined;
+    if (!expanded && !peeking) return undefined;
     function outside(event) {
-      if (root.current && !root.current.contains(event.target)) setExpanded(false);
+      if (root.current && !root.current.contains(event.target)) close();
     }
     function keydown(event) {
       if (event.key === 'Escape') {
         event.preventDefault();
-        setExpanded(false);
-        trigger.current?.focus();
+        close();
+        if (expanded) trigger.current?.focus();
       }
     }
     document.addEventListener('pointerdown', outside);
@@ -156,26 +180,38 @@ export default function DynamicIsland({ data, base }) {
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('keydown', keydown);
     };
-  }, [expanded]);
+  }, [expanded, peeking, close]);
 
-  return <div className="island-wrap" ref={root}>
-    <div className={'island-surface' + (expanded ? ' island-expanded' : '')} ref={surface}>
+  return <div className="island-wrap" data-presentation={presentation.mode} ref={root}>
+    <div className={'island-surface' + (expanded ? ' island-expanded' : peeking ? ' island-peeking' : '')}
+      data-urgency={peek?.priority === 0 ? 'critical' : peek?.type === 'success' ? 'success' : 'normal'} ref={surface}>
       <button className="dynamic-island" type="button" ref={trigger}
         aria-label={primary.title} aria-expanded={expanded} aria-controls={panelId}
-        onClick={() => setExpanded((value) => !value)}>
+        onClick={toggle}>
         <span className="island-head-content" ref={content}>
-          <ActivityIcon activity={primary} />
+          <span className="island-icon-slot" key={activityKey(primary)}><ActivityIcon activity={primary} /></span>
           <span className="island-activity-text" key={primary.id + primary.compact}>{primary.compact}</span>
           <span className="island-clock-divider" aria-hidden="true" />
           <LiveClock compact />
         </span>
       </button>
+      {/* A short, non-interactive reveal. The main trigger opens the full panel;
+          timed notices never move focus to content that may disappear. */}
+      <div className={'island-notification' + (peeking ? ' island-notification-open' : '')} aria-hidden="true" inert>
+        <div className="island-notification-clip">
+          {peek && <div className="island-notification-copy" key={activityKey(peek)}>
+            <strong>{peek.title}</strong>
+            {peek.description && <p>{peek.description}</p>}
+            {peek.progress !== null && <ProgressBar value={peek.progress} label={peek.title + ' progress'} />}
+          </div>}
+        </div>
+      </div>
       <div id={panelId} role="region" aria-label={role === 'admin' ? 'Organization activity' : 'Internship activity'}
         className={`island-panel ${expanded ? 'island-open' : ''}`} inert={!expanded} aria-hidden={!expanded}>
         <div className="island-inner">
           <div className="island-details">
-            {role === 'admin' ? <AdminDetails base={base} close={() => setExpanded(false)} /> :
-              <InternDetails data={data} base={base} close={() => setExpanded(false)} />}
+            {role === 'admin' ? <AdminDetails base={base} close={close} startSample={startSample} /> :
+              <InternDetails data={data} base={base} close={close} startSample={startSample} />}
           </div>
         </div>
       </div>
@@ -183,9 +219,9 @@ export default function DynamicIsland({ data, base }) {
     {/* One secondary bubble; remaining events are available in the expanded region. */}
     {satellite && <button type="button" className={'island-satellite' + (!satelliteVisible ? ' island-satellite-hidden' : '')}
       aria-label={'More activity: ' + satellite.title} aria-expanded={expanded} aria-controls={panelId}
-      tabIndex={satelliteVisible ? 0 : -1} aria-hidden={!satelliteVisible} onClick={() => { setExpanded(true); trigger.current?.focus(); }}>
+      tabIndex={satelliteVisible ? 0 : -1} aria-hidden={!satelliteVisible} onClick={() => { open(); trigger.current?.focus(); }}>
       <ActivityIcon activity={satellite} /><span>{Math.max(1, activities.length - 1)}</span>
     </button>}
-    <span role="status" className="sr-only">{primary.title}</span>
+    <span role="status" className="sr-only">{primary.title}{peeking && peek?.description ? ` · ${peek.description}` : ''}</span>
   </div>;
 }
