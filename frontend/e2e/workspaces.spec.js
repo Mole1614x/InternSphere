@@ -7,7 +7,7 @@ test('intern dashboard follows the approved design and uses eight-hour progress'
   await expect(page.getByRole('heading', { name: 'Alex!' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Next up', exact: true })).toBeVisible();
-  await expect(page.locator('.workspace-clock')).toHaveText('09:41');
+  await expect(page.locator('.workspace-clock')).toHaveText('09:41 AM');
   await expect(page.locator('.clock-accent')).toHaveText('0');
   await expect(page.locator('.clock-accent')).toHaveCSS('color', 'rgb(230, 0, 35)');
   await expect(page.locator('.workspace-clock')).toHaveCSS('color', 'rgb(11, 30, 49)');
@@ -79,15 +79,25 @@ test('mobile navigation and island are accessible without horizontal scroll', as
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
 
-test('live clock retains the single red accent after 09:59 in both workspaces', async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2026-12-29T18:15:00Z'));
-  for (const role of ['intern', 'admin']) {
-    await page.goto('/preview/' + role);
-    const clock = page.locator('.workspace-clock');
-    await expect(clock).toHaveText('18:15');
-    await expect(clock.locator('.clock-accent')).toHaveCount(1);
-    await expect(clock.locator('.clock-accent')).toHaveText('1');
-    await expect(clock.locator('.clock-accent')).toHaveCSS('color', 'rgb(230, 0, 35)');
-    await expect(clock).toHaveCSS('color', 'rgb(11, 30, 49)');
+test('live clock uses 12-hour local time with a single red accent in both workspaces', async ({ page }) => {
+  for (const [time, display, first, period] of [
+    ['18:15', '06:15 PM', '0', 'PM'],
+    ['00:00', '12:00 AM', '1', 'AM'],
+    ['12:00', '12:00 PM', '1', 'PM'],
+  ]) {
+    await page.clock.setFixedTime(new Date('2026-12-29T' + time + ':00Z'));
+    for (const role of ['intern', 'admin']) {
+      await page.goto('/preview/' + role);
+      const clock = page.locator('.workspace-clock');
+      await expect(clock).toHaveText(display);
+      await expect(clock).toHaveAttribute('datetime', time);
+      await expect(clock).toHaveAttribute('aria-label', 'Local time ' + display);
+      await expect(clock.locator('.clock-period')).toHaveText(period);
+      await expect(clock.locator('.clock-accent')).toHaveCount(1);
+      await expect(clock.locator('.clock-accent')).toHaveText(first);
+      await expect(clock.locator('.clock-accent')).toHaveCSS('color', 'rgb(230, 0, 35)');
+      await expect(clock.locator('.clock-period')).toHaveCSS('color', 'rgb(11, 30, 49)');
+      await expect(clock).toHaveCSS('color', 'rgb(11, 30, 49)');
+    }
   }
 });
