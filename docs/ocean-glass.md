@@ -11,8 +11,8 @@ responsive HTML, CSS and React rather than embedding a screenshot.
 - Teal: #087d8a; ice: #e5f4fc; periwinkle: #8ba9eb
 - Surfaces: translucent pale blue with fine white borders, soft shadows and
   restrained backdrop blur.
-- The clock uses local 24-hour time, zero-padded; only its leading zero is red
-  when the first digit is zero.
+- The live clock uses zero-padded local 24-hour time. Only its first digit is
+  vivid red (#e60023), even after 09:59; the remaining digits and colon retain dark navy.
 - The progress comet stays at the value's tip; percentages are clamped to 0–100.
 - Compact Dynamic Island: centered at the top of the viewport, gray glass,
   lime-green calendar icon, white text, exactly "Internship Day: 21 / 60"
