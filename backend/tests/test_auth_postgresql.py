@@ -30,7 +30,7 @@ def accounts():
     suffix = uuid4().hex
     admin_email, intern_email = f"admin-{suffix}@example.com", f"intern-{suffix}@example.com"
     ids: list[int] = []
-    settings = Settings(_env_file=None, jwt_secret_key=token_urlsafe(48))
+    settings = Settings(_env_file=None, jwt_secret_key=token_urlsafe(48), auth_cookie_secure=False)
     app.dependency_overrides[get_settings] = lambda: settings
     login_limiter.clear()
     try:
@@ -192,3 +192,34 @@ def test_role_authorization_is_from_database_not_token(accounts):
         db.commit()
     assert client.get("/api/v1/admin/summary", headers=headers).status_code == 403
     assert client.get("/api/v1/auth/me", headers=headers).json()["role"] == "intern"
+
+
+def test_browser_session_first_login_csrf_and_revocation(accounts):
+    client, _, intern_email, _, intern_id = accounts
+    guard = {"X-InternSphere-Request": "1", "Sec-Fetch-Site": "same-origin"}
+    response = client.post("/api/v1/auth/browser/login", headers=guard,
+                           json={"email": intern_email, "password": INITIAL})
+    assert response.status_code == 200
+    assert "access_token" not in response.json()
+    assert response.json()["user"]["must_change_password"]
+    assert "HttpOnly" in response.headers["set-cookie"]
+    assert "SameSite=strict" in response.headers["set-cookie"]
+    old = client.cookies.get("intersphere_session")
+    assert client.get("/api/v1/auth/me").json()["id"] == intern_id
+    assert client.get("/api/v1/intern/profile").status_code == 403
+    assert client.get("/api/v1/auth/me", headers={"Authorization": "Bearer invalid"}).status_code == 401
+    payload = {"current_password": INITIAL, "new_password": CHANGED}
+    assert client.post("/api/v1/auth/browser/change-password", json=payload).status_code == 403
+    assert client.post("/api/v1/auth/change-password", headers=guard, json=payload).status_code == 403
+    changed = client.post("/api/v1/auth/browser/change-password", headers=guard, json=payload)
+    assert changed.status_code == 200
+    assert not changed.json()["user"]["must_change_password"]
+    assert "access_token" not in changed.json()
+    assert client.get("/api/v1/auth/me", headers={"Authorization": "Bearer " + old}).status_code == 401
+    assert client.get("/api/v1/intern/profile").json()["total_days"] == 60
+    assert client.get("/api/v1/admin/summary").status_code == 403
+    assert client.post("/api/v1/auth/logout").status_code == 403
+    new = client.cookies.get("intersphere_session")
+    assert client.post("/api/v1/auth/logout", headers=guard).status_code == 204
+    assert client.get("/api/v1/auth/me").status_code == 401
+    assert client.get("/api/v1/auth/me", headers={"Authorization": "Bearer " + new}).status_code == 401

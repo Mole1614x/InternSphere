@@ -178,3 +178,42 @@ def test_openapi_documents_bearer_and_password_fields(auth_client):
     assert doc["components"]["securitySchemes"]["InternSphereBearer"]["scheme"] == "bearer"
     assert doc["paths"]["/api/v1/auth/me"]["get"]["security"]
     assert doc["paths"]["/api/v1/admin/summary"]["get"]["security"]
+
+
+def test_browser_mutations_require_same_origin_header(auth_client):
+    client, db = auth_client
+    for headers in ({}, {"X-InternSphere-Request": "1", "Sec-Fetch-Site": "cross-site"},
+                    {"X-InternSphere-Request": "1", "Sec-Fetch-Site": "same-site"}):
+        assert client.post("/api/v1/auth/browser/login", headers=headers, json={}).status_code == 403
+    db.scalar.assert_not_called()
+
+
+def test_secure_browser_cookie_contract(settings):
+    from fastapi import Response
+    from app.core.browser_session import set_browser_session, clear_browser_session
+    from app.schemas.auth import TokenResponse, UserPublic
+    token = TokenResponse(access_token="test-only-token", expires_in=1800,
+                          user=UserPublic(id=1, email="test@example.com", full_name="Test",
+                                          role="admin", is_active=True, must_change_password=False))
+    response = Response()
+    body = set_browser_session(response, token, settings)
+    cookie = response.headers["set-cookie"]
+    assert "HttpOnly" in cookie and "Secure" in cookie and "SameSite=strict" in cookie
+    assert "Path=/api/v1" in cookie and "Max-Age=1800" in cookie and "Domain=" not in cookie
+    assert "access_token" not in body.model_dump()
+    clear = Response()
+    clear_browser_session(clear, settings)
+    assert "Max-Age=0" in clear.headers["set-cookie"]
+
+
+def test_calendar_progress_boundaries():
+    from datetime import date
+    from app.services.auth import calendar_progress
+    start, end = date(2026, 1, 1), date(2026, 3, 1)
+    assert calendar_progress(start, end, date(2025, 12, 31)) == {
+        "total_days": 60, "current_day": 0, "completed_days": 0, "remaining_days": 60}
+    assert calendar_progress(start, end, start)["current_day"] == 1
+    assert calendar_progress(start, end, date(2026, 1, 21)) == {
+        "total_days": 60, "current_day": 21, "completed_days": 20, "remaining_days": 40}
+    assert calendar_progress(start, end, end)["completed_days"] == 59
+    assert calendar_progress(start, end, date(2026, 3, 2))["completed_days"] == 60

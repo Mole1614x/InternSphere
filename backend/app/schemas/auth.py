@@ -55,6 +55,10 @@ class ProfilePublic(BaseModel):
     joining_date: date
     end_date: date
     total_days: int
+    current_day: int
+    completed_days: int
+    remaining_days: int
+    as_of_date: date
 
 
 class UserPublic(BaseModel):
@@ -70,6 +74,11 @@ class UserPublic(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"
+    expires_in: int
+    user: UserPublic
+
+
+class BrowserSessionResponse(BaseModel):
     expires_in: int
     user: UserPublic
 
