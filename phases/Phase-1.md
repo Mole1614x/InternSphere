@@ -43,7 +43,7 @@ Phase 1 establishes the application architecture, PostgreSQL foundation, respons
 | **1.9 — Backend authentication & authorization** | Added Argon2id login, JWT validation, role-based authorization, password reset, token revocation and admin bootstrap. | The backend verifies credentials, role, account status and session version against PostgreSQL. Unauthorized access returns 401 or 403. The initial administrator is created through a CLI without default passwords. [PR #9](https://github.com/Mole1614x/InternSphere/pull/9). |
 | **1.10 — Frontend authentication** | Connected login, mandatory first-login password change, refresh-safe session restoration, role-protected workspaces and logout. | React restores the signed-in identity from `/auth/me`. The backend issues a session cookie and remains responsible for permissions. The admin dashboard reads actual account totals; the intern receives actual profile and internship calendar data. [PR #11](https://github.com/Mole1614x/InternSphere/pull/11). |
 
-Steps 1.2–1.4 were delivered together in [PR #1](https://github.com/Mole1614x/InternSphere/pull/1); the table separates the three responsibilities for study and review. The complete foundation was released through [PR #12](https://github.com/Mole1614x/InternSphere/pull/12). The final clock accent refinement was merged in [PR #13](https://github.com/Mole1614x/InternSphere/pull/13).
+Steps 1.2–1.4 were delivered together in [PR #1](https://github.com/Mole1614x/InternSphere/pull/1); the table separates the three responsibilities for study and review. The complete foundation was released through [PR #12](https://github.com/Mole1614x/InternSphere/pull/12). The clock accent refinement was merged in [PR #13](https://github.com/Mole1614x/InternSphere/pull/13).
 
 ## 3. Application architecture and working flow
 
@@ -135,7 +135,7 @@ The goal is a calm, readable workspace, not a screen full of tables.
 | Primary action | Teal `#087d8a` | Consistent buttons, active navigation and progress |
 | Secondary accent | Periwinkle `#8ba9eb` | Subtle complementary accents |
 | Text | Dark navy `#102238` | Scannable content and readable contrast |
-| Clock | First digit vivid red `#e60023`, rest navy | Approved OnePlus-inspired clock treatment; remains active at all hours |
+| Clock | 12-hour local time with AM/PM; first digit vivid red `#e60023`, rest navy | Approved OnePlus-inspired clock treatment; remains active at all hours |
 | Cards | Frosted translucent surfaces, restrained shadows | Visually group related information |
 | Progress | Teal bar with subtle comet tip | Emphasize the current completion value |
 
