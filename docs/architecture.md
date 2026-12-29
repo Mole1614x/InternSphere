@@ -16,8 +16,8 @@ flowchart LR
 
 - `app/main.py`: FastAPI entry point and API wiring.
 - `app/api/`: routes and HTTP contracts. Business routes will be versioned under `app/api/v1/`.
-- `app/core/`: future configuration, authentication and authorization.
-- `app/db/`: future database session and metadata configuration.
+- `app/core/`: environment-based configuration; future authentication and authorization.
+- `app/db/`: lazy PostgreSQL engine, connection pool and request-scoped session factory; future ORM metadata.
 - `app/models/`: future relational ORM entities.
 - `app/schemas/`: future request and response validation.
 - `app/services/`: future domain logic (time tracking, scheduling, uploads and analytics).
@@ -32,3 +32,7 @@ The React application will separate reusable Ocean Glass components, feature pag
 ## Security and data
 
 JWT authentication and role/ownership checks will be enforced on the backend. Passwords will be hashed, and project files will be kept outside public web paths. No genuine intern data or secrets belong in Git. Meriton integration will use an explicitly identified mock if no supported API is provided.
+
+## Service probes
+
+`GET /health` checks API liveness independently of the database. `GET /ready` executes `SELECT 1` against PostgreSQL and returns HTTP 503 with a generic response if the connection cannot be established. Secrets are loaded from the environment and never included in diagnostic responses. Database readiness does not imply the schema is migrated.
