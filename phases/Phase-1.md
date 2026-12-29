@@ -2,7 +2,7 @@
 
 **Project:** InternSphere · Internship Management & Workspace Platform  
 **Tagline:** One centralized workspace. Complete internship visibility.  
-**Milestone:** Phase 1 (1.1–1.10) completed · 29 December 2026
+**Milestone:** Phase 1 (1.1–1.10) completed · Phase 1.11 UI refinement · 29 December 2026
 
 Phase 1 establishes the application architecture, PostgreSQL foundation, responsive interfaces and secure sign-in. It is the base on which the remaining internship-management modules will be developed.
 
@@ -20,6 +20,7 @@ Phase 1 establishes the application architecture, PostgreSQL foundation, respons
 | Validation | Pydantic / Pydantic Settings | Validates incoming requests, typed responses and environment-based settings. |
 | Frontend | React, HTML, JavaScript, CSS | Components and state make the shared workspace interactive and reusable across roles. |
 | Build and styling | Vite, Tailwind CSS, custom CSS | Fast development, optimized production builds, responsive layouts and the custom Ocean Glass visual system. |
+| Motion | Browser-native CSS transitions, keyframes, ResizeObserver | Reuses visual tokens and targets compositor-friendly movement; follows browser refresh cadence and system motion preferences without adding a dependency. |
 | Navigation and icons | React Router, Lucide React | Client-side page routing, protected layouts and consistent accessible navigation icons. |
 | Authentication | JWT (HS256), PyJWT, Argon2id | Signed, short-lived tokens identify sessions; Argon2id hashes passwords instead of storing plaintext. |
 | Browser session | HttpOnly, SameSite cookies | Authenticates same-origin requests while keeping tokens inaccessible to frontend JavaScript. |
@@ -42,6 +43,7 @@ Phase 1 establishes the application architecture, PostgreSQL foundation, respons
 | **1.8 — Ocean Glass workspaces** | Implemented admin/intern layouts, sidebar navigation, live clock, progress bars and interactive capsule using fictional design fixtures. | Reusable responsive components preserve the approved minimalist draft. The capsule expands on click/keyboard activation without covering the greeting. [PR #8](https://github.com/Mole1614x/InternSphere/pull/8). |
 | **1.9 — Backend authentication & authorization** | Added Argon2id login, JWT validation, role-based authorization, password reset, token revocation and admin bootstrap. | The backend verifies credentials, role, account status and session version against PostgreSQL. Unauthorized access returns 401 or 403. The initial administrator is created through a CLI without default passwords. [PR #9](https://github.com/Mole1614x/InternSphere/pull/9). |
 | **1.10 — Frontend authentication** | Connected login, mandatory first-login password change, refresh-safe session restoration, role-protected workspaces and logout. | React restores the signed-in identity from `/auth/me`. The backend issues a session cookie and remains responsible for permissions. The admin dashboard reads actual account totals; the intern receives actual profile and internship calendar data. [PR #11](https://github.com/Mole1614x/InternSphere/pull/11). |
+| **1.11 — Fluid motion & animation** | Centralized motion tokens, smooth island expansion, moving selection highlight, route and auth entrances, synchronized comet/fill, minute-only clock updates and reduced-motion support. | The approved layout stays intact; CSS handles interpolation instead of a JavaScript frame loop. Physical refresh rate is controlled by the device. |
 
 Steps 1.2–1.4 were delivered together in [PR #1](https://github.com/Mole1614x/InternSphere/pull/1); the table separates the three responsibilities for study and review. The complete foundation was released through [PR #12](https://github.com/Mole1614x/InternSphere/pull/12). The clock accent refinement was merged in [PR #13](https://github.com/Mole1614x/InternSphere/pull/13).
 
@@ -183,6 +185,25 @@ flowchart LR
 
 The backend computes calendar progress from the saved joining and end dates in the organization time zone (India by default). For a 60-day internship on day 21, **20 full calendar days are completed**, 40 remain including today, and progress is about 33%. This is not the same as attendance or productive work time. The example Today card shows 4.5 of 8 productive hours (56%) only on the design preview; real work-hour tracking is not implemented yet.
 
+### Phase 1.11 — animation flow
+
+```mermaid
+flowchart LR
+    INPUT["User input / data update"] --> STATE["React state or route"]
+    STATE --> PREF{"System reduced motion?"}
+    PREF -->|Yes| END["Render final state immediately"]
+    PREF -->|No| CSS["Shared CSS duration + easing"]
+    CSS --> FRAME["Browser-paced transform / opacity"]
+    CSS --> FLOW["Island expansion in document flow"]
+    FRAME --> END
+    FLOW --> END
+```
+
+The lightweight CSS motion system preserves the centered gray island, colors,
+clock and page hierarchy. It uses a 280 ms route transition, 360 ms expansion,
+480 ms progress/comet motion and 160 ms control feedback. No frame-rate control
+is attempted; the browser and hardware determine achievable refresh rate.
+
 The real workspace shows unavailable sections honestly instead of substituting mock tasks, assessments or work hours. The separately hosted private preview uses simulated API responses and fictional accounts. It is a UI demonstration, not a production FastAPI/PostgreSQL deployment.
 
 ## 6. Verification and what Phase 1 delivers
@@ -197,6 +218,13 @@ The real workspace shows unavailable sections honestly instead of substituting m
 | Frontend production/design builds and API proxy smoke test | Passed |
 
 [Backend CI run](https://github.com/Mole1614x/InternSphere/actions/runs/52524195576) · [Frontend CI run](https://github.com/Mole1614x/InternSphere/actions/runs/52524195562)
+
+**Phase 1.11 local verification:** 15 frontend unit tests and 9 workspace
+browser tests passed; the design-preview build succeeded. The four added
+browser checks cover sidebar geometry, synchronized progress/comet, system
+reduced-motion settings, and clock digit updates. The clock-refinement table
+above records the preceding milestone; GitHub Actions reruns the complete
+backend and frontend suites for this UI change.
 
 **Run locally:** use the documented [installation and execution instructions](../README.md) to configure the database and JWT secret, apply migrations, create the initial administrator, start FastAPI and launch React. Use `/connection` to inspect service status. See [architecture](../docs/architecture.md), [database design](../docs/database.md) and [Ocean Glass specifications](../docs/ocean-glass.md) for more detail.
 
