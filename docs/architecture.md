@@ -27,7 +27,7 @@ Directories marked future are architectural boundaries, not implemented modules.
 
 ## Frontend boundaries
 
-The React application will separate reusable Ocean Glass components, feature pages, API clients and authentication state. It will support the admin and intern roles through protected routes. UI timers will display backend-derived time, not submit arbitrary totals.
+The React foundation separates its route tree, feature pages and centralized JSON API client. Vite proxies API requests to FastAPI in development so the browser uses a same-origin REST contract. Tailwind provides the styling foundation. Reusable Ocean Glass components and authentication state will follow. It will support the admin and intern roles through protected routes. UI timers will display backend-derived time, not submit arbitrary totals.
 
 ## Security and data
 
