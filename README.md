@@ -19,7 +19,7 @@ Ocean Glass: cool icy-blue surfaces, teal accents, subtle glass ribbons, an expa
 
 ## Development
 
-The application is being implemented incrementally. The FastAPI service and PostgreSQL connectivity are implemented. The initial identity and organization models and Alembic migration are implemented. The React/Vite/Tailwind foundation and real API connection check are implemented. Authentication, Ocean Glass workspaces and additional business-domain tables will be added in later phases.
+The application is being implemented incrementally. The FastAPI service and PostgreSQL connectivity are implemented. The initial identity and organization models and Alembic migration are implemented. The React/Vite/Tailwind foundation, real API connection check and interactive Ocean Glass workspace design previews are implemented. Authentication and additional business-domain functionality will be added in later phases.
 
 ### Start PostgreSQL (Docker Desktop / Compose)
 
@@ -83,9 +83,8 @@ npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. The initial page checks the actual backend and database
-connection. Use Node.js 24 LTS. Run `npm test` and `npm run build` to validate
-the frontend. See [frontend instructions](frontend/README.md) for details.
+Open http://127.0.0.1:5173 for the clearly labelled intern design preview; use the sidebar switch to view the admin design. The actual backend/database connection check remains at http://127.0.0.1:5173/connection. Preview data is fictional and non-persistent; it is not authenticated application data. Use Node.js 24 LTS. Run `npm test` and `npm run build` to validate
+the frontend. Browser tests: `npx playwright install chromium --only-shell`, then `npm run test:e2e` after the build. See [frontend instructions](frontend/README.md) for details.
 
 See [architecture notes](docs/architecture.md) and [database design](docs/database.md) for module boundaries, the ER diagram and migration workflow.
 
