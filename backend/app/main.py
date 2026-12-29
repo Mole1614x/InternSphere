@@ -7,6 +7,7 @@ from sqlalchemy.exc import OperationalError
 from app.api.health import router as health_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.identity import router as identity_router
+from app.api.v1.departments import router as department_router
 from app.core.config import AuthConfigurationError, DatabaseConfigurationError
 
 app = FastAPI(
@@ -44,3 +45,4 @@ async def disable_api_caching(request: Request, call_next):
 app.include_router(health_router)
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(identity_router, prefix="/api/v1")
+app.include_router(department_router, prefix="/api/v1")

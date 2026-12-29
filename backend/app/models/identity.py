@@ -5,7 +5,7 @@ from datetime import date, datetime
 
 from sqlalchemy import (
     Boolean, CheckConstraint, Date, DateTime, ForeignKey, Identity,
-    Integer, String, Text, func, text, true,
+    Integer, String, Text, Index, func, text, true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -34,6 +34,10 @@ class Role(Base):
 
 class Department(TimestampMixin, Base):
     __tablename__ = "departments"
+    __table_args__ = (
+        CheckConstraint("name = regexp_replace(btrim(name), '[[:space:]]+', ' ', 'g') AND length(name) > 0",
+                        name="normalized_name"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
     code: Mapped[str] = mapped_column(String(40), unique=True, nullable=False)
@@ -44,6 +48,9 @@ class Department(TimestampMixin, Base):
     interns: Mapped[list[InternProfile]] = relationship(
         back_populates="department", passive_deletes="all"
     )
+
+
+Index("uq_departments_name_ci", func.lower(Department.name), unique=True)
 
 
 class InternshipDuration(Base):
