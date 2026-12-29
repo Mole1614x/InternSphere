@@ -19,6 +19,24 @@ Ocean Glass: cool icy-blue surfaces, teal accents, subtle glass ribbons, an expa
 
 ## Development
 
-The application is being implemented incrementally. Setup and run instructions will be added as operational modules are completed.
+The application is being implemented incrementally. The first milestone is a minimal FastAPI service; PostgreSQL, authentication, and the React workspace will be added in later phases.
+
+### Run the backend locally (macOS/Linux)
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt -r requirements-dev.txt
+python -m uvicorn app.main:app --reload --port 8000
+```
+
+- Health check: http://localhost:8000/health
+- Swagger UI: http://localhost:8000/docs
+- OpenAPI schema: http://localhost:8000/openapi.json
+
+In another terminal, from `backend/` with the virtual environment activated, run `python -m unittest discover -s tests -v` to verify the initial API. The same tests can also run with pytest.
+
+See [architecture notes](docs/architecture.md) for the planned module boundaries.
 
 Only synthetic demonstration data will be committed. Keep secrets, real intern records, private project files and credentials out of the repository.
