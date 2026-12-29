@@ -16,7 +16,7 @@ export default function LiveClock({ now }) {
   const { first, rest, text } = clockParts(now ?? date);
   return (
     <time className="workspace-clock" dateTime={text} aria-label={`Local time ${text}`}>
-      <span className={first === '0' ? 'clock-zero' : ''}>{first}</span>{rest}
+      <span className="clock-accent">{first}</span>{rest}
     </time>
   );
 }
