@@ -14,7 +14,7 @@ erDiagram
 | Table | Purpose | Important constraints |
 |---|---|---|
 | roles | Administrator and intern role lookup | Unique role code |
-| users | Login identity and account status | Unique normalized email, required role and password hash |
+| users | Login identity and account status | Unique normalized email, required role and password hash, positive token revocation version |
 | departments | Expandable department directory | Unique name and code, active flag |
 | internship_durations | Standard duration choices | Positive days/months, or custom with no preset amount |
 | intern_profiles | Intern-specific internship information | Unique user, required department and duration, valid date range |
@@ -24,8 +24,7 @@ durations are distinct. Custom duration days, role suitability, and recalculatio
 end dates and assessments will be enforced in the registration service. A
 simple cross-table CHECK cannot enforce these application-specific rules.
 
-Passwords will be hashed by the authentication service; the schema does not
-create any accounts. Lookup data is inserted by the migration: two roles,
+Passwords are hashed by the authentication service; the initial schema does not create any accounts. Revision 0002 adds a positive, default-1 `auth_version` to the user record. Authentication uses this revision for token revocation. Lookup data is inserted by the migration: two roles,
 six departments and seven duration choices. Additional business tables will
 be introduced alongside their respective functional modules.
 

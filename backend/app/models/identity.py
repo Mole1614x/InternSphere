@@ -5,7 +5,7 @@ from datetime import date, datetime
 
 from sqlalchemy import (
     Boolean, CheckConstraint, Date, DateTime, ForeignKey, Identity,
-    Integer, String, Text, func, true,
+    Integer, String, Text, func, text, true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -73,6 +73,7 @@ class User(TimestampMixin, Base):
         CheckConstraint("email = lower(btrim(email)) AND length(email) > 0",
                         name="normalized_email"),
         CheckConstraint("length(btrim(full_name)) > 0", name="nonempty_name"),
+        CheckConstraint("auth_version > 0", name="positive_auth_version"),
     )
 
     id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
@@ -86,6 +87,10 @@ class User(TimestampMixin, Base):
     must_change_password: Mapped[bool] = mapped_column(
         Boolean, server_default=true(), nullable=False
     )
+
+    # Increment on password changes, resets, account deactivation and logout.
+    # Every request compares its JWT version to the current database value.
+    auth_version: Mapped[int] = mapped_column(Integer, server_default=text("1"), nullable=False)
 
     role: Mapped[Role] = relationship(back_populates="users")
     intern_profile: Mapped[InternProfile | None] = relationship(

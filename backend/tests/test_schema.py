@@ -100,6 +100,7 @@ class PostgreSQLSchemaTests(unittest.TestCase):
         self.assertEqual(user.intern_profile.id, profile.id)
         self.assertTrue(user.is_active)
         self.assertTrue(user.must_change_password)
+        self.assertEqual(user.auth_version, 1)
         self.assertIsNotNone(user.created_at.tzinfo)
 
     def test_unique_and_normalized_email(self) -> None:
