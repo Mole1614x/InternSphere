@@ -37,7 +37,18 @@ export async function requestJson(path, {
   });
 
   if (!response.ok && !acceptedStatuses.includes(response.status)) {
-    throw new ApiError('Request failed.', response.status);
+    let message = 'Request failed.';
+    if (response.headers.get('content-type')?.includes('application/json')) {
+      try {
+        const { detail } = await response.json();
+        if (typeof detail === 'string' && detail.length <= 300) message = detail;
+        else if (response.status === 422 && Array.isArray(detail)) {
+          const fields = detail.map(item => item.loc?.at(-1)).filter(field => typeof field === 'string');
+          if (fields.length) message = 'Invalid or missing fields: ' + [...new Set(fields)].join(', ').replaceAll('_', ' ');
+        }
+      } catch { /* generic error for malformed responses */ }
+    }
+    throw new ApiError(message, response.status);
   }
   if (response.status === 204) return { data: null, status: 204 };
   if (!response.headers.get('content-type')?.includes('application/json')) {
