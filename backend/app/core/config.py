@@ -1,8 +1,9 @@
 """Environment-based settings shared by the application and database."""
 from functools import lru_cache
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -34,6 +35,17 @@ class Settings(BaseSettings):
 
     jwt_secret_key: SecretStr | None = None
     jwt_access_token_minutes: int = Field(default=30, ge=5, le=60)
+    auth_cookie_secure: bool = True
+    organization_timezone: str = "Asia/Kolkata"
+
+    @field_validator("organization_timezone")
+    @classmethod
+    def valid_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise ValueError("Use a valid IANA organization timezone.") from None
+        return value
 
     def jwt_signing_key(self) -> str:
         key = self.jwt_secret_key.get_secret_value() if self.jwt_secret_key else ""

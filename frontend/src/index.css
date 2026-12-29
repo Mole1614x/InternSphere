@@ -299,3 +299,22 @@ button:disabled { cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Authentication uses the same Ocean Glass surfaces as both workspaces. */
+.auth-shell { display: grid; place-items: center; padding: 24px; }
+.auth-card { width: min(100%, 430px); padding: clamp(25px, 5vw, 42px); display: flex; flex-direction: column; gap: 15px; }
+.auth-brand { display: flex; align-items: center; gap: 12px; font-size: 23px; letter-spacing: -.055em; margin-bottom: 12px; }
+.auth-card h1 { font-size: clamp(27px, 5vw, 34px); font-weight: 750; letter-spacing: -.055em; line-height: 1.12; }
+.auth-card > p { color: var(--ocean-muted); line-height: 1.5; }
+.auth-form { display: grid; gap: 17px; margin-top: 10px; }
+.auth-field { display: grid; gap: 7px; font-size: 14px; font-weight: 650; }
+.auth-field input { min-width: 0; width: 100%; padding: 12px 14px; border: 1px solid rgba(72,126,151,.24); border-radius: 13px; background: rgba(255,255,255,.65); color: var(--ocean-ink); font: inherit; font-weight: 450; }
+.auth-submit { width: 100%; justify-content: center; }
+.auth-note { font-size: 13px; color: var(--ocean-muted); }
+.auth-error { color: #a52640; font-size: 13px; line-height: 1.5; }
+.auth-card button:disabled { opacity: .65; }
+.workspace-status { color: var(--ocean-muted); font-size: 14px; line-height: 1.55; padding-block: 9px; }
+.profile-fields { display: grid; grid-template-columns: auto 1fr; gap: 10px 20px; margin-top: 16px; }
+.profile-fields dt { color: var(--ocean-muted); }
+.profile-fields dd { font-weight: 600; }
+.preview-switch button { padding: 0; justify-content: flex-start; }

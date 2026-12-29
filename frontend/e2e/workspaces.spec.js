@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('intern dashboard follows the approved design and uses eight-hour progress', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-29T09:41:00Z'));
-  await page.goto('/');
+  await page.goto('/preview/intern');
   await expect(page).toHaveURL(/\/preview\/intern$/);
   await expect(page.getByRole('heading', { name: 'Alex!' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();

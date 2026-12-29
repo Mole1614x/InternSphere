@@ -1,9 +1,12 @@
 """Auth business operations and safe identity serialization."""
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.security import create_access_token, dummy_password_hash, hash_password, verify_password
 from app.models import Role, User, InternProfile
 from app.schemas.auth import AdminCreateRequest, DepartmentPublic, ProfilePublic, TokenResponse, UserPublic
@@ -21,7 +24,18 @@ def normalize_email(email: str) -> str:
     return email.strip().lower()
 
 
-def serialize_profile(profile: InternProfile) -> ProfilePublic:
+def calendar_progress(joining_date: date, end_date: date, today: date) -> dict[str, int]:
+    total = (end_date - joining_date).days + 1
+    if total < 1:
+        raise ValueError("Internship end date precedes joining date.")
+    elapsed = (today - joining_date).days
+    completed = max(0, min(total, elapsed))
+    return {"total_days": total, "current_day": max(0, min(total, elapsed + 1)),
+            "completed_days": completed, "remaining_days": total - completed}
+
+
+def serialize_profile(profile: InternProfile, *, today: date | None = None) -> ProfilePublic:
+    as_of = today or datetime.now(ZoneInfo(get_settings().organization_timezone)).date()
     return ProfilePublic(
         id=profile.id,
         department=DepartmentPublic(id=profile.department.id, code=profile.department.code,
@@ -29,7 +43,8 @@ def serialize_profile(profile: InternProfile) -> ProfilePublic:
         duration=profile.duration.label,
         joining_date=profile.joining_date,
         end_date=profile.end_date,
-        total_days=(profile.end_date - profile.joining_date).days + 1,
+        as_of_date=as_of,
+        **calendar_progress(profile.joining_date, profile.end_date, as_of),
     )
 
 

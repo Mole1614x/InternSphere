@@ -27,7 +27,7 @@ Directories marked future are architectural boundaries, not implemented modules.
 
 ## Frontend boundaries
 
-The React foundation separates its route tree, feature pages and centralized JSON API client. Vite proxies API requests to FastAPI in development so the browser uses a same-origin REST contract. Tailwind provides the styling foundation. Reusable Ocean Glass components and a shared workspace layout power clearly labelled fictional design previews. The real connection checker remains available at /connection. Authentication state and protected workspaces will follow. It will support the admin and intern roles through protected routes. UI timers will display backend-derived time, not submit arbitrary totals.
+The React foundation separates its route tree, feature pages and centralized JSON API client. Vite proxies API requests to FastAPI in development so the browser uses a same-origin REST contract. Tailwind provides the styling foundation. Reusable Ocean Glass components and a shared workspace layout power clearly labelled fictional design previews. The real connection checker remains available at /connection. Authentication state is restored with /api/v1/auth/me using an HttpOnly same-origin JWT cookie. React Router protects admin and intern workspaces, while FastAPI remains the authority for roles and ownership. UI timers will display backend-derived time, not submit arbitrary totals.
 
 ## Security and data
 

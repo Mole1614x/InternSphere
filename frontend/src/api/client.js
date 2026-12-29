@@ -1,5 +1,4 @@
-// Keep API calls centralized so authentication and error handling can be
-// introduced here without changing every feature component.
+// Same-origin JSON client shared by authentication and feature modules.
 export class ApiError extends Error {
   constructor(message, status) {
     super(message);
@@ -25,6 +24,7 @@ export async function requestJson(path, {
     throw new TypeError('Expected a relative InternSphere API path.');
   }
   const headers = new Headers(options.headers);
+  if (!['GET', 'HEAD', 'OPTIONS'].includes((options.method || 'GET').toUpperCase())) headers.set('X-InternSphere-Request', '1');
   if (!headers.has('Accept')) headers.set('Accept', 'application/json');
 
   const response = await fetcher(path, {
@@ -33,11 +33,13 @@ export async function requestJson(path, {
     signal,
     credentials: 'same-origin',
     cache: 'no-store',
+    redirect: 'error',
   });
 
   if (!response.ok && !acceptedStatuses.includes(response.status)) {
     throw new ApiError('Request failed.', response.status);
   }
+  if (response.status === 204) return { data: null, status: 204 };
   if (!response.headers.get('content-type')?.includes('application/json')) {
     throw new ApiError('Invalid server response.', response.status);
   }

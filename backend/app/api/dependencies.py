@@ -2,11 +2,12 @@
 from typing import Annotated
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
+from app.core.browser_session import COOKIE_NAME, require_browser_request
 from app.core.security import AccessClaims, decode_access_token
 from app.db.connection import get_db
 from app.models import User
@@ -27,13 +28,23 @@ def get_auth_settings(settings: Annotated[Settings, Depends(get_settings)]) -> S
 
 
 def get_token_claims(
+    request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> AccessClaims:
-    if credentials is None or credentials.scheme.lower() != "bearer":
-        raise unauthorized()
+    if request.headers.get("authorization") is not None:
+        # An explicit but invalid Authorization header never falls back to a cookie.
+        if credentials is None or credentials.scheme.lower() != "bearer":
+            raise unauthorized()
+        token = credentials.credentials
+    else:
+        token = request.cookies.get(COOKIE_NAME)
+        if not token:
+            raise unauthorized()
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            require_browser_request(request)
     try:
-        return decode_access_token(credentials.credentials, settings)
+        return decode_access_token(token, settings)
     except jwt.InvalidTokenError:
         raise unauthorized() from None
 
