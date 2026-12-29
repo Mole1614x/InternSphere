@@ -240,11 +240,15 @@ button.dynamic-island:active { transform: scale(.985); }
 .hero-greeting { font-size: clamp(29px,3.15vw,55px); font-weight: 540; letter-spacing: -.065em; line-height: 1.1; margin: 0; }
 .workspace-hero h1 { margin: 2px 0 11px; font-size: clamp(39px,4.07vw,71px); font-weight: 770; line-height: 1.08; letter-spacing: -.065em; overflow-wrap: anywhere; }
 .hero-meta { color: #324b5e; font-size: clamp(14px,1.4vw,21px); margin: 3px 0 0; font-weight: 450; }
-.workspace-clock { font-size: clamp(66px,8.2vw,142px); letter-spacing: -.08em; font-weight: 750; font-variant-numeric: tabular-nums; line-height: .96; white-space: nowrap; color: #0b1e31; margin-top: 8px; flex: none; }
-.clock-digit { display: inline-block; animation: clock-digit-enter var(--motion-standard) var(--motion-ease) both; }
+/* Keep uniform digit cells and a separate baseline-aligned period. Negative
+   tracking on independently animated glyphs made adjacent digits nearly touch. */
+.workspace-clock { display: inline-flex; align-items: baseline; gap: .095em; font-size: clamp(66px,8.2vw,142px); letter-spacing: normal; font-weight: 750; font-variant-numeric: tabular-nums; line-height: .96; white-space: nowrap; color: #0b1e31; margin-top: 8px; margin-inline-start: auto; flex: none; }
+.workspace-clock .clock-value { display: inline-flex; align-items: baseline; gap: .02em; }
+.workspace-clock .clock-colon { display: inline-block; padding-inline: .015em; }
+.clock-digit { display: inline-block; inline-size: 1ch; text-align: center; animation: clock-digit-enter var(--motion-standard) var(--motion-ease) both; }
 @keyframes clock-digit-enter { from { opacity: .7; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 .clock-accent { color: #e60023; }
-.clock-period { font-size: .19em; letter-spacing: .015em; font-weight: 650; margin-left: .28em; }
+.clock-period { font-size: .19em; letter-spacing: .015em; font-weight: 650; line-height: 1; }
 
 .glass-card { min-width: 0; border: 1px solid var(--ocean-border); border-radius: 27px; background: var(--ocean-surface); box-shadow: var(--ocean-shadow); backdrop-filter: blur(13px); }
 .dashboard-panels { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(0,1fr); gap: clamp(15px,1.5vw,24px); }
@@ -359,7 +363,7 @@ button.dynamic-island:active { transform: scale(.985); }
 }
 @media (max-width: 880px) {
   .dashboard-panels { grid-template-columns: 1fr; }
-  .workspace-hero { margin-bottom: 33px; }
+  .workspace-hero { margin-bottom: 33px; flex-wrap: wrap; }
   .today-content { grid-template-columns: minmax(0,1.8fr) minmax(116px,1fr); }
   .today-stats { flex-direction: column; }
   .next-detail .ocean-button { margin-top: 12px; }

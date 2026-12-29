@@ -243,3 +243,42 @@ test('appearance is opt-in, reversible and preserved across refresh', async ({ p
   await page.getByRole('button', { name: 'Ocean Light' }).click();
   await expect(page.locator('.ocean-shell')).toHaveAttribute('data-theme', 'light');
 });
+
+test('dashboard clock uses evenly spaced digits, colon clearance and a separate AM/PM label', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-29T09:41:00Z'));
+  for (const role of ['intern', 'admin']) {
+    for (const width of [1440, 768, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/preview/' + role);
+      const clock = page.locator('.workspace-clock');
+      await expect(clock).toHaveText('09:41 AM');
+      await expect(clock.locator('.clock-digit')).toHaveCount(4);
+      await expect(clock.locator('.clock-colon')).toHaveCount(1);
+      const geometry = await clock.evaluate((element) => {
+        const value = element.querySelector('.clock-value');
+        const rects = [...value.children].map((child) => child.getBoundingClientRect());
+        const digits = [...value.querySelectorAll('.clock-digit')].map((child) => child.getBoundingClientRect().width);
+        const period = element.querySelector('.clock-period').getBoundingClientRect();
+        const hero = element.closest('.workspace-hero').getBoundingClientRect();
+        const outer = element.getBoundingClientRect();
+        const greeting = element.closest('.workspace-hero').firstElementChild.getBoundingClientRect();
+        return {
+          gaps: rects.slice(1).map((rect, index) => rect.left - rects[index].right),
+          digitSpread: Math.max(...digits) - Math.min(...digits),
+          periodGap: period.left - rects.at(-1).right,
+          insideHero: outer.left >= hero.left - 1 && outer.right <= hero.right + 1,
+          greetingOverlap: outer.left < greeting.right - 1 && outer.right > greeting.left + 1 &&
+            outer.top < greeting.bottom - 1 && outer.bottom > greeting.top + 1,
+          fontSize: parseFloat(getComputedStyle(element).fontSize),
+          scrollWidth: document.documentElement.scrollWidth,
+        };
+      });
+      expect(geometry.gaps.every((gap) => gap > 0)).toBe(true);
+      expect(geometry.digitSpread).toBeLessThan(0.5);
+      expect(geometry.periodGap).toBeGreaterThanOrEqual(geometry.fontSize * 0.085);
+      expect(geometry.insideHero).toBe(true);
+      expect(geometry.greetingOverlap).toBe(false);
+      expect(geometry.scrollWidth).toBeLessThanOrEqual(width);
+    }
+  }
+});
