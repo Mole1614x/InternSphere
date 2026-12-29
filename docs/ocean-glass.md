@@ -24,6 +24,37 @@ responsive HTML, CSS and React rather than embedding a screenshot.
   toggle closes the panel, and the closed contents are inert. Reduced-motion
   preferences disable animation.
 
+## Fluid motion — Phase 1.11
+
+Motion uses browser-native CSS transitions and keyframes, without adding a
+runtime animation library. Shared tokens define 160 ms interaction feedback,
+280 ms page and navigation movement, 360 ms island expansion and 480 ms progress
+movement. The spring-like easing settles without overshoot.
+
+- Navigation: one persistent glass selection surface moves between active links.
+  React measures the active link on route changes and ResizeObserver updates it
+  on layout changes; CSS interpolates the transform.
+- Dynamic Island: the compact pill keeps its original geometry. A grid-row
+  transition reveals the panel in normal layout flow; fixed detail padding
+  collapses within its wrapper. The greeting and content retain their spacing.
+- Progress: the fill scales from the left and the comet translates across the
+  same fraction on a separate layer. Both share duration and easing, preserving
+  the numeric/ARIA value, including zero and full progress.
+- Route changes and sign-in use a short opacity/translation entrance. Buttons,
+  navigation icons and linked arrows provide small movement feedback. The
+  abstract ribbons remain static and backdrop blur is never animated.
+- The 12-hour clock retains its red leading digit and compact AM/PM label.
+  Only changed characters receive a short transition. The clock samples time
+  every second but skips React state updates for unchanged minutes.
+- The system's reduced-motion preference disables animations and transitions,
+  including delayed island visibility, without disabling controls.
+
+The browser schedules CSS animation frames at the cadence it supports.
+A website cannot set the device's physical refresh rate; 60–120 FPS is an
+aspiration on supported hardware, not a guaranteed or benchmarked result.
+The island's in-flow expansion intentionally needs layout work; other major
+motion uses transform and opacity where practical.
+
 ## Layout
 
 The intern home has two prominent sections, Today and Next up. Today presents
@@ -59,4 +90,6 @@ Frontend bars only display values: the backend owns internship date calculation 
 Node tests cover calculation inputs, malformed responses, and API health.
 Playwright checks the compact pill at the viewport top, red first zero,
 eight-hour goal, expansion without overlay, keyboard and outside dismissal,
-role preview navigation and mobile layout.
+role preview navigation and mobile layout. Phase 1.11 adds checks for the moving
+selection surface at desktop/mobile sizes, accurate comet alignment, system
+reduced-motion behavior and replacement of only the changing clock digit.

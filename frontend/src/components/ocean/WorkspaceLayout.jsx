@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ArrowLeftRight, CalendarDays, Menu, X, LogOut } from 'lucide-react';
 import { useAuth } from '../../features/auth/AuthProvider.jsx';
@@ -17,13 +17,46 @@ function Sidebar({ role, base, onNavigate, preview }) {
     finally { setBusy(false); }
   }
   const navigation = role === 'intern' ? internNav : adminNav;
+  const navRef = useRef(null);
+  const selectionRef = useRef(null);
+  const { pathname } = useLocation();
+
+  // Measure only when the route or navigation size changes, never per frame.
+  // CSS interpolates the stable selection surface on the browser's compositor.
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    const selection = selectionRef.current;
+    const active = nav?.querySelector('[aria-current="page"]');
+    if (!nav || !selection || !active) {
+      if (nav) delete nav.dataset.selectionReady;
+      return undefined;
+    }
+    function alignSelection() {
+      const bounds = nav.getBoundingClientRect();
+      const target = active.getBoundingClientRect();
+      if (!bounds.width || !target.width || !target.height) {
+        delete nav.dataset.selectionReady;
+        return;
+      }
+      selection.style.width = `${target.width}px`;
+      selection.style.height = `${target.height}px`;
+      selection.style.transform = `translate3d(${target.left - bounds.left}px, ${target.top - bounds.top}px, 0)`;
+      nav.dataset.selectionReady = 'true';
+    }
+    alignSelection();
+    const observer = new ResizeObserver(alignSelection);
+    observer.observe(nav);
+    observer.observe(active);
+    return () => observer.disconnect();
+  }, [pathname, role]);
   return (
     <>
       <Link className="workspace-brand" to={base} onClick={onNavigate}>
         <span className="brand-mark" aria-hidden="true" />
         <span><strong>InternSphere</strong><small>{role === 'intern' ? 'Intern workspace' : 'Admin workspace'}</small></span>
       </Link>
-      <nav className="workspace-nav" aria-label={`${role === 'intern' ? 'Intern' : 'Administrator'} workspace`}>
+      <nav ref={navRef} className="workspace-nav" aria-label={`${role === 'intern' ? 'Intern' : 'Administrator'} workspace`}>
+        <span ref={selectionRef} className="nav-selection" aria-hidden="true" />
         {navigation.map(({ title, path, icon: Icon }) =>
           <NavLink key={title} end={!path} to={path ? `${base}/${path}` : base}
             onClick={onNavigate} className={({ isActive }) => `workspace-nav-link ${isActive ? 'nav-active' : ''}${path === 'settings' ? ' nav-settings' : ''}`}>
@@ -80,7 +113,9 @@ export default function WorkspaceLayout({ role, preview = false }) {
           <Sidebar role={role} base={base} preview={preview} onNavigate={() => setMobileOpen(false)} />
         </aside>
         <main id="workspace-main" className="workspace-main" tabIndex={-1}>
-          <Outlet context={{ role, data, base, preview }} />
+          <div className="workspace-content" key={location.pathname}>
+            <Outlet context={{ role, data, base, preview }} />
+          </div>
         </main>
       </div>
     </div>

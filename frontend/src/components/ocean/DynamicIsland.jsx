@@ -42,17 +42,19 @@ export default function DynamicIsland({ internship, next, assessmentPath }) {
       <div id={panelId} className={`island-panel ${expanded ? 'island-open' : ''}`}
         inert={!expanded} aria-hidden={!expanded}>
         <div className="island-inner">
-          <div className="island-detail-grid">
-            <div><span>Completed days</span><strong>{progress.completedDays}</strong></div>
-            <div><span>Remaining days</span><strong>{progress.remainingDays}</strong></div>
+          <div className="island-details">
+            <div className="island-detail-grid">
+              <div><span>Completed days</span><strong>{progress.completedDays}</strong></div>
+              <div><span>Remaining days</span><strong>{progress.remainingDays}</strong></div>
+            </div>
+            <div className="progress-label"><span>Internship progress</span><strong>{Math.round(progress.progress)}%</strong></div>
+            <ProgressBar value={progress.progress} label="Overall internship progress" />
+            {next && <div className="island-next">
+              <span>Next assessment</span>
+              <Link to={assessmentPath} onClick={() => setExpanded(false)}>{next.title}</Link>
+              <small>{next.milestone} · {next.timing}</small>
+            </div>}
           </div>
-          <div className="progress-label"><span>Internship progress</span><strong>{Math.round(progress.progress)}%</strong></div>
-          <ProgressBar value={progress.progress} label="Overall internship progress" />
-          {next && <div className="island-next">
-            <span>Next assessment</span>
-            <Link to={assessmentPath} onClick={() => setExpanded(false)}>{next.title}</Link>
-            <small>{next.milestone} · {next.timing}</small>
-          </div>}
         </div>
       </div>
     </div>
