@@ -1,0 +1,34 @@
+# Architecture
+
+## Planned modular monolith
+
+The React frontend communicates with a single FastAPI REST backend over JSON. PostgreSQL is the primary database, with SQLAlchemy mappings and Alembic migrations. The backend owns permissions, business rules and authoritative work-hour calculations.
+
+```mermaid
+flowchart LR
+  UI[React admin and intern workspaces] -->|REST / JSON| API[FastAPI]
+  API -->|SQLAlchemy| DB[(PostgreSQL)]
+  API --> FILES[Protected file storage]
+  API --> MERITON[Meriton AI adapter]
+```
+
+## Backend boundaries
+
+- `app/main.py`: FastAPI entry point and API wiring.
+- `app/api/`: routes and HTTP contracts. Business routes will be versioned under `app/api/v1/`.
+- `app/core/`: future configuration, authentication and authorization.
+- `app/db/`: future database session and metadata configuration.
+- `app/models/`: future relational ORM entities.
+- `app/schemas/`: future request and response validation.
+- `app/services/`: future domain logic (time tracking, scheduling, uploads and analytics).
+- `tests/`: automated checks.
+
+Directories marked future are architectural boundaries, not implemented modules. They will be introduced alongside their first real implementations.
+
+## Frontend boundaries
+
+The React application will separate reusable Ocean Glass components, feature pages, API clients and authentication state. It will support the admin and intern roles through protected routes. UI timers will display backend-derived time, not submit arbitrary totals.
+
+## Security and data
+
+JWT authentication and role/ownership checks will be enforced on the backend. Passwords will be hashed, and project files will be kept outside public web paths. No genuine intern data or secrets belong in Git. Meriton integration will use an explicitly identified mock if no supported API is provided.
