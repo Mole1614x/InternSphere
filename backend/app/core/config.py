@@ -13,6 +13,10 @@ class DatabaseConfigurationError(RuntimeError):
     """Required database configuration is missing."""
 
 
+class AuthConfigurationError(RuntimeError):
+    """JWT signing configuration is missing or unsafe."""
+
+
 class Settings(BaseSettings):
     """Read deployment settings from the environment or the root .env file."""
 
@@ -27,6 +31,15 @@ class Settings(BaseSettings):
     postgres_db: str = "intersphere"
     postgres_host: str = "127.0.0.1"
     postgres_port: int = Field(default=5432, ge=1, le=65535)
+
+    jwt_secret_key: SecretStr | None = None
+    jwt_access_token_minutes: int = Field(default=30, ge=5, le=60)
+
+    def jwt_signing_key(self) -> str:
+        key = self.jwt_secret_key.get_secret_value() if self.jwt_secret_key else ""
+        if len(key.encode("utf-8")) < 32:
+            raise AuthConfigurationError("Configure a random JWT_SECRET_KEY with at least 32 bytes.")
+        return key
 
     def database_url(self) -> URL:
         if not self.postgres_password or not self.postgres_password.get_secret_value():
