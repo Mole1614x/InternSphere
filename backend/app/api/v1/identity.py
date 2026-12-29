@@ -1,10 +1,12 @@
 """First real role-scoped APIs; later domain modules reuse these dependencies."""
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, HTTPException, Path, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 
 from app.api.dependencies import AdminUser, DBSession, InternUser
-from app.models import Role, User
-from app.schemas.auth import AdminSummary, ProfilePublic, ResetPasswordRequest
+from app.models import Department, InternProfile, Role, User
+from app.schemas.auth import AdminSummary, DepartmentAccountSummary, ProfilePublic, ResetPasswordRequest
 from app.services.auth import serialize_profile, set_password
 from app.core.security import verify_password
 
@@ -17,7 +19,25 @@ def admin_summary(admin: AdminUser, db: DBSession) -> AdminSummary:
         select(func.count(User.id), func.count(User.id).filter(User.is_active.is_(True)))
         .join(Role).where(Role.code == "intern")
     ).one()
-    return AdminSummary(total_interns=total, active_interns=active, inactive_interns=total-active)
+    # Zero-intern departments remain visible. A profile attached to a non-intern
+    # account is never counted. "Active" here means account enabled, NOT working.
+    intern_role_id = select(Role.id).where(Role.code == "intern").scalar_subquery()
+    rows = db.execute(
+        select(
+            Department.id, Department.code, Department.name, Department.is_active,
+            func.count(User.id).label("total_interns"),
+            func.count(User.id).filter(User.is_active.is_(True)).label("active_interns"),
+        ).select_from(Department)
+        .outerjoin(InternProfile, InternProfile.department_id == Department.id)
+        .outerjoin(User, and_(User.id == InternProfile.user_id, User.role_id == intern_role_id))
+        .group_by(Department.id, Department.code, Department.name, Department.is_active)
+        .order_by(Department.name, Department.id)
+    ).mappings()
+    return AdminSummary(
+        total_interns=total, active_interns=active, inactive_interns=total-active,
+        departments=[DepartmentAccountSummary(**row) for row in rows],
+        as_of=datetime.now(timezone.utc),
+    )
 
 
 @router.get("/intern/profile", response_model=ProfilePublic)

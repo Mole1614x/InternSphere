@@ -1,0 +1,132 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from '../auth/AuthProvider.jsx';
+import { internshipProgress } from '../workspace/progress.js';
+import { normalizeActivity, orderActivities, updateActivities, nextExpiration, validAdminSnapshot } from './activity.js';
+
+const ActivityContext = createContext(null);
+export const useIslandActivities = () => useContext(ActivityContext);
+const REFRESH_MS = 45000;
+
+function previewSnapshot(data) {
+  // Fictional accounts are restricted to the explicitly marked design preview.
+  const counts = [10, 6, 5, 8, 5, 4];
+  const departments = data.departments.map((d, i) => ({
+    id: i + 1, code: d.name.toLowerCase().replaceAll(' ', '_'), name: d.name, is_active: true,
+    total_interns: d.count, active_interns: counts[i] ?? d.count,
+  }));
+  const total_interns = departments.reduce((sum, d) => sum + d.total_interns, 0);
+  const active_interns = departments.reduce((sum, d) => sum + d.active_interns, 0);
+  return { total_interns, active_interns, inactive_interns: total_interns - active_interns, departments, as_of: new Date().toISOString() };
+}
+
+function useAdminSnapshot(enabled, scope) {
+  const { request } = useAuth();
+  const [state, setState] = useState({ snapshot: null, status: 'loading' });
+  const refreshRef = useRef(() => {});
+  const channelRef = useRef(null);
+  const refresh = useCallback(() => refreshRef.current(true), []);
+  const invalidate = useCallback(() => {
+    refreshRef.current(true);
+    channelRef.current?.postMessage({ type: 'refresh' }); // invalidation only; no identities or records
+  }, []);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let stopped = false;
+    let pending = null;
+    let lastStarted = -Infinity;
+    const run = async (force = false) => {
+      if (stopped || pending || document.hidden || (!navigator.onLine) ||
+          (!force && Date.now() - lastStarted < 3000)) return;
+      lastStarted = Date.now();
+      const controller = new AbortController();
+      pending = controller;
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      try {
+        const { data } = await request('/api/v1/admin/summary', { signal: controller.signal });
+        if (!validAdminSnapshot(data)) throw new Error('Invalid account overview.');
+        if (!stopped && !controller.signal.aborted) setState({ snapshot: data, status: 'ready' });
+      } catch {
+        if (!stopped) setState((prev) => ({ ...prev, status: 'stale' }));
+      } finally {
+        clearTimeout(timeout);
+        if (pending === controller) pending = null;
+      }
+    };
+    refreshRef.current = run;
+    const check = () => run();
+    const offline = () => setState((prev) => ({ ...prev, status: 'stale' }));
+    const online = () => run(true);
+    const interval = setInterval(check, REFRESH_MS);
+    window.addEventListener('focus', check);
+    window.addEventListener('online', online);
+    window.addEventListener('offline', offline);
+    document.addEventListener('visibilitychange', check);
+    if ('BroadcastChannel' in window) {
+      const channel = new BroadcastChannel('intersphere-activity-refresh-' + scope);
+      channel.onmessage = (event) => { if (event.data?.type === 'refresh') run(); };
+      channelRef.current = channel;
+    }
+    if (!navigator.onLine) offline();
+    run(true);
+    return () => {
+      stopped = true;
+      pending?.abort();
+      clearInterval(interval);
+      window.removeEventListener('focus', check);
+      window.removeEventListener('online', online);
+      window.removeEventListener('offline', offline);
+      document.removeEventListener('visibilitychange', check);
+      channelRef.current?.close();
+      channelRef.current = null;
+      refreshRef.current = () => {};
+    };
+  }, [enabled, request, scope]);
+  return { ...state, refresh, invalidate };
+}
+
+export default function ActivityProvider({ role, scope, preview, data, children }) {
+  const [events, setEvents] = useState([]);
+  const [online, setOnline] = useState(() => navigator.onLine);
+  const remoteAdmin = useAdminSnapshot(role === 'admin' && !preview, scope);
+  const sample = useMemo(() => role === 'admin' && preview ? previewSnapshot(data) : null, [role, preview, data]);
+  const admin = sample ? { snapshot: sample, status: 'ready', refresh: () => {}, invalidate: () => {} } : remoteAdmin;
+  const publish = useCallback((input) => {
+    const activity = normalizeActivity(input, scope, role);
+    if (activity && !['overview', 'connection'].includes(activity.id)) setEvents((prev) => updateActivities(prev, { kind: 'publish', id: activity.id, activity }));
+    return Boolean(activity && !['overview', 'connection'].includes(activity.id));
+  }, [role, scope]);
+  const dismiss = useCallback((id) => setEvents((prev) => updateActivities(prev, { kind: 'dismiss', id })), []);
+  const cancel = useCallback((id) => setEvents((prev) => updateActivities(prev, { kind: 'cancel', id })), []);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
+  useEffect(() => {
+    const expires = nextExpiration(events);
+    if (!Number.isFinite(expires)) return undefined;
+    const timer = setTimeout(() => setEvents((prev) => orderActivities(prev)), Math.min(2147483647, Math.max(0, expires - Date.now()) + 5));
+    return () => clearTimeout(timer);
+  }, [events]);
+  const progress = data.internship ? internshipProgress(data.internship) : null;
+  const baseline = role === 'admin'
+    ? { id: 'overview', type: 'overview', priority: 4,
+      title: admin.snapshot ? `${admin.snapshot.active_interns} active accounts` : admin.status === 'stale' ? 'Accounts unavailable' : 'Loading accounts',
+      tone: admin.status === 'ready' ? 'green' : 'neutral', source: 'identity' }
+    : { id: 'overview', type: 'internship', priority: 4, title: progress ? `Internship Day: ${progress.currentDay} / ${progress.totalDays}` : 'Internship not configured',
+      tone: 'green', progress: progress?.progress, source: 'profile' };
+  const baseActivity = normalizeActivity({ ...baseline, role, scope, startedAt: 0 }, scope, role);
+  const connectivity = !online || (role === 'admin' && !preview && admin.status === 'stale')
+    ? normalizeActivity({ id: 'connection', scope, role, type: 'connection', priority: 0, tone: 'amber',
+        title: !online ? 'Connection lost' : 'Updates unavailable',
+        description: !online ? 'Reconnect to refresh your workspace.' : 'Account counts may be out of date. Retry when connected.',
+        source: 'network', startedAt: 0 }, scope, role) : null;
+  const activities = orderActivities([baseActivity, ...events, ...(connectivity ? [connectivity] : [])]);
+  const value = { role, scope, preview, activities, primary: activities[0], secondary: activities[1] ?? null,
+    progress, admin, publish, dismiss, cancel, invalidate: admin.invalidate };
+  return <ActivityContext.Provider value={value}>{children}</ActivityContext.Provider>;
+}
