@@ -17,8 +17,8 @@ flowchart LR
 - `app/main.py`: FastAPI entry point and API wiring.
 - `app/api/`: routes and HTTP contracts. Business routes will be versioned under `app/api/v1/`.
 - `app/core/`: environment-based configuration; future authentication and authorization.
-- `app/db/`: lazy PostgreSQL engine, connection pool and request-scoped session factory; future ORM metadata.
-- `app/models/`: future relational ORM entities.
+- `app/db/`: lazy PostgreSQL engine, connection pool and request-scoped session factory; shared declarative ORM metadata.
+- `app/models/`: relational foundation models; additional domain entities will be added incrementally.
 - `app/schemas/`: future request and response validation.
 - `app/services/`: future domain logic (time tracking, scheduling, uploads and analytics).
 - `tests/`: automated checks.
