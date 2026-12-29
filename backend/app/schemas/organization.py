@@ -109,3 +109,12 @@ class DatePreview(BaseModel):
     duration_id: PositiveId
     joining_date: date
     custom_duration_days: CustomDays | None = None
+
+from app.schemas.auth import AssessmentPublic
+
+
+class AdminAssessmentPublic(AssessmentPublic):
+    intern_user_id: int
+    intern_name: str
+    department_id: int
+    department_name: str

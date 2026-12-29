@@ -543,3 +543,14 @@ button.dynamic-island:active { transform: scale(.985); }
 .management-row-actions { display:flex; gap:8px; flex-wrap:wrap; max-width:170px; }
 .management-row-actions button { font-size:12px; }
 .date-estimate { color:var(--ocean-muted); padding:10px 14px; font-size:13px; border-radius:12px; border:1px solid var(--ocean-border); background:var(--ocean-surface); }
+.assessment-list { display:grid; gap:12px; margin-bottom:18px; }
+.assessment-card { display:flex; align-items:center; gap:14px; padding:18px; }
+.assessment-icon { display:grid; place-items:center; flex:none; width:44px; height:44px; border:1px solid var(--ocean-border); border-radius:15px; color:var(--ocean-teal); background:var(--ocean-surface); }
+.assessment-copy { flex:1; min-width:0; }
+.assessment-copy h2 { font-size:17px; font-weight:700; margin:0 0 5px; }
+.assessment-copy p,.assessment-state small { font-size:12px; color:var(--ocean-muted); margin:3px 0; }
+.assessment-state { display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+.assessment-overdue { background:#ffd7df; color:#9b1735; }
+.assessment-due { background:#f7e1c1; color:#864a17; }
+[data-theme="dark"] .assessment-overdue { background:#63293b; color:#ffd4df; }
+[data-theme="dark"] .assessment-due { background:#61452c; color:#ffe2ba; }

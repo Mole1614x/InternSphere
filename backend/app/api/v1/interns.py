@@ -11,6 +11,7 @@ from app.models import Department, InternProfile, InternshipDuration, Role, User
 from app.schemas.auth import UserPublic
 from app.schemas.organization import DatePreview, DurationPublic, InternPatch, InternRegistration, Page
 from app.services.auth import normalize_email, revoke_sessions, serialize_user
+from app.services.assessments import reconcile_schedule
 from app.services.timeline import calculate_end_date, organization_today, timeline
 
 router = APIRouter(prefix="/admin", tags=["Intern management"])
@@ -43,7 +44,8 @@ def intern_query():
 
 def with_profile(stmt):
     return stmt.options(joinedload(User.role), selectinload(User.intern_profile).joinedload(InternProfile.department),
-                        selectinload(User.intern_profile).joinedload(InternProfile.duration))
+                        selectinload(User.intern_profile).joinedload(InternProfile.duration),
+                        selectinload(User.intern_profile).selectinload(InternProfile.assessments))
 
 
 def find_intern(db, user_id, *, lock=False):
@@ -116,6 +118,7 @@ def register_intern(payload: InternRegistration, admin: AdminUser, db: DBSession
     user.intern_profile = InternProfile(department=department, duration=duration,
                                         joining_date=payload.joining_date, end_date=end,
                                         custom_duration_days=payload.custom_duration_days)
+    reconcile_schedule(user.intern_profile, payload.joining_date, end, organization_today())
     db.add(user)
     commit(db)
     return serialize_user(user)
@@ -138,6 +141,7 @@ def edit_intern(user_id: int, payload: InternPatch, admin: AdminUser, db: DBSess
         duration_id = fields.get("duration_id", profile.duration_id)
         custom = fields.get("custom_duration_days", profile.custom_duration_days if duration_id == profile.duration_id else None)
         duration, end = duration_and_end(db, duration_id, joining, custom)
+        reconcile_schedule(profile, joining, end, organization_today())
         profile.joining_date, profile.end_date, profile.duration = joining, end, duration
         profile.custom_duration_days = custom
     if "full_name" in fields:

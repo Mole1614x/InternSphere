@@ -2,6 +2,10 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.models.assessment import AssessmentSchedule
 
 from sqlalchemy import (
     Boolean, CheckConstraint, Date, DateTime, ForeignKey, Identity,
@@ -133,3 +137,5 @@ class InternProfile(TimestampMixin, Base):
     user: Mapped[User] = relationship(back_populates="intern_profile")
     department: Mapped[Department] = relationship(back_populates="interns")
     duration: Mapped[InternshipDuration] = relationship(back_populates="interns")
+
+    assessments: Mapped[list[AssessmentSchedule]] = relationship(back_populates="profile", cascade="all, delete-orphan", order_by="AssessmentSchedule.sequence")

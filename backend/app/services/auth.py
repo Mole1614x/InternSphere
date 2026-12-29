@@ -5,10 +5,11 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.security import create_access_token, dummy_password_hash, hash_password, verify_password
 from app.models import Role, User, InternProfile
 from app.services.timeline import organization_today, timeline
+from app.services.assessments import next_assessment
 from app.schemas.auth import AdminCreateRequest, DepartmentPublic, ProfilePublic, TokenResponse, UserPublic
 
 
@@ -40,6 +41,9 @@ def serialize_profile(profile: InternProfile, *, today: date | None = None) -> P
         end_date=profile.end_date,
         as_of_date=as_of,
         duration_id=profile.duration_id, custom_duration_days=profile.custom_duration_days,
+        next_assessment=next_assessment(profile, as_of),
+        overdue_assessment_count=sum(row.status == "scheduled" and row.scheduled_date < as_of for row in profile.assessments),
+        organization_timezone=get_settings().organization_timezone,
         **timeline(profile.joining_date, profile.end_date, as_of),
     )
 

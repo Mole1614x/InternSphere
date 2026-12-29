@@ -32,7 +32,7 @@ function InternForm({selected,busy,save,cancel,durations}) {
   const depts=useManagementFeed(query(departmentPath,{q:deptSearch,is_active:true,page_size:100}));
   const change=(key,value)=>setForm(prev=>({...prev,[key]:value}));
   const duration=durations.find(d=>d.id===Number(form.duration_id));
-  const options=depts.data?.items||[];
+  const options=[...(depts.data?.items||[])];
   if(p?.department && !options.some(d=>d.id===p.department.id)) options.push(p.department);
   // Keep the chosen option visible if the department filter changes.
   const [chosen,setChosen]=useState(p?.department||null);
@@ -71,7 +71,7 @@ function ResetForm({target,cancel,save,busy}) {
 export default function Interns() {
   const {base}=useOutletContext();
   const [params,setParams]=useSearchParams();
-  const [q,setQ]=useState(''), [account,setAccount]=useState(''), [status,setStatus]=useState(''),[page,setPage]=useState(1),[version,setVersion]=useState(0),[form,setForm]=useState(null),[reset,setReset]=useState(null),[details,setDetails]=useState(null);
+  const [q,setQ]=useState(params.get('q')||''), [account,setAccount]=useState(''), [status,setStatus]=useState(''),[page,setPage]=useState(1),[version,setVersion]=useState(0),[form,setForm]=useState(null),[reset,setReset]=useState(null),[details,setDetails]=useState(null);
   const department=params.get('department')||'';
   const feed=useManagementFeed(query(path,{q,department_id:department,is_active:account,internship_status:status,page,page_size:12}),version);
   const depts=useManagementFeed(query(departmentPath,{page_size:100}),version);

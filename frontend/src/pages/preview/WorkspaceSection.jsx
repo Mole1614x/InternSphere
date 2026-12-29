@@ -1,5 +1,6 @@
 import Departments from '../management/Departments.jsx';
 import Interns from '../management/Interns.jsx';
+import Assessments from '../management/Assessments.jsx';
 import { ArrowLeft } from 'lucide-react';
 import { Link, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import { internNav, adminNav } from '../../features/workspace/navigation.js';
@@ -16,6 +17,7 @@ export default function WorkspaceSection() {
   const config = (role === 'intern' ? internNav : adminNav).find((item) => item.path === section);
   if (!config) return <GlassCard className="secondary-panel"><h1>Page not found</h1><Link className="text-link" to={base}>Back to dashboard</Link></GlassCard>;
 
+  if (section === 'assessments' && !preview) return <Assessments />;
   if (section === 'interns' && role === 'admin' && !preview) return <Interns />;
   if (section === 'departments' && role === 'admin' && !preview) return <Departments />;
   if (section === 'departments' && role === 'admin') {
@@ -57,7 +59,11 @@ export default function WorkspaceSection() {
           {data.user.intern_profile && <dl className="profile-fields">
             <dt>Joining date</dt><dd>{data.user.intern_profile.joining_date}</dd><dt>End date</dt><dd>{data.user.intern_profile.end_date}</dd>
             <dt>Duration</dt><dd>{data.user.intern_profile.duration}</dd>
-          </dl>}</> :
+            <dt>Calendar day</dt><dd>{data.user.intern_profile.current_day} / {data.user.intern_profile.total_days}</dd>
+            <dt>Completed days</dt><dd>{data.user.intern_profile.completed_days}</dd><dt>Remaining days</dt><dd>{data.user.intern_profile.remaining_days}</dd>
+            <dt>Internship status</dt><dd>{data.user.intern_profile.internship_status}</dd>
+            <dt>Calendar progress</dt><dd>{data.user.intern_profile.progress_percentage}%</dd>
+          </dl>}{data.user.intern_profile&&<><ProgressBar value={data.user.intern_profile.progress_percentage} label="Calendar progress"/><Link className="text-link" to={base+"/assessments"}>View assessment calendar</Link></>}</> :
         <p>This workspace section will be connected in its feature phase.</p>}
     </GlassCard>
   </section>;
