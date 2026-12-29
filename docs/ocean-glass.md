@@ -14,6 +14,9 @@ responsive HTML, CSS and React rather than embedding a screenshot.
 - The live clock uses zero-padded local 12-hour time with a compact AM/PM label.
   Only its first digit is vivid red (#e60023); the remaining digits, colon and
   AM/PM label retain dark navy. Midnight shows 12:00 AM and noon shows 12:00 PM.
+  Dashboard digit cells use tabular, equal-width figures with positive spacing,
+  colon clearance and a separately baseline-aligned AM/PM label. The clock
+  stays right-aligned and may wrap below the greeting on narrow viewports.
 - The progress comet stays at the value's tip; percentages are clamped to 0–100.
 - Compact Dynamic Island: centered at the top of the viewport, gray glass,
   lime-green calendar icon, white text, exactly "Internship Day: 21 / 60"
