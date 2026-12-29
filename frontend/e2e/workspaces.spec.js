@@ -282,3 +282,102 @@ test('dashboard clock uses evenly spaced digits, colon clearance and a separate 
     }
   }
 });
+
+test('urgent sample notification grows and shrinks automatically without moving the dashboard', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-29T09:41:00Z') });
+  for (const [role, width, initialName, urgentName, restoredName, satelliteName] of [
+    ['admin', 1440, '38 active accounts', '4 assessment deadlines', '6 project reviews pending', '6 project reviews pending'],
+    ['intern', 360, 'Internship Day: 21 / 60', 'Upcoming assessment', 'Sample working hours', 'Sample working hours'],
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/preview/' + role);
+    const wrap = page.locator('.island-wrap');
+    const surface = page.locator('.island-surface');
+    const trigger = page.locator('.dynamic-island');
+    const notice = page.locator('.island-notification');
+    const panel = page.locator('.island-panel');
+    await expect(trigger).toHaveAccessibleName(initialName);
+    await expect(wrap).toHaveAttribute('data-presentation', 'compact');
+    await page.locator('.workspace-content').evaluate(el => Promise.allSettled(el.getAnimations().map(a => a.finished)));
+    const heroBefore = await page.locator('.workspace-hero').boundingBox();
+    const compactBefore = await surface.boundingBox();
+    await trigger.click();
+    await expect(wrap).toHaveAttribute('data-presentation', 'details');
+    await page.getByRole('button', { name: 'Try sample activities' }).click();
+    await expect(wrap).toHaveAttribute('data-presentation', 'notification');
+    await expect(trigger).toHaveAccessibleName(urgentName);
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText(urgentName);
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await surface.evaluate(el => Promise.allSettled(el.getAnimations({ subtree: true }).filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished)));
+    const peekBox = await surface.boundingBox();
+    expect(peekBox.height).toBeGreaterThan(compactBefore.height + 30);
+    expect(Math.abs(peekBox.x + peekBox.width / 2 - width / 2)).toBeLessThan(3);
+    expect(await page.locator('.island-satellite[aria-hidden="true"]').count()).toBe(1);
+    await page.clock.fastForward(5000);
+    await expect(wrap).toHaveAttribute('data-presentation', 'compact');
+    await expect(notice).toBeHidden();
+    await expect(trigger).toHaveAccessibleName(urgentName);
+    await expect(page.getByRole('button', { name: 'More activity: ' + satelliteName })).toBeVisible();
+    await surface.evaluate(el => Promise.allSettled(el.getAnimations({ subtree: true }).filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished)));
+    const shrunk = await surface.boundingBox();
+    expect(shrunk.height).toBeLessThan(peekBox.height - 30);
+    const heroAfter = await page.locator('.workspace-hero').boundingBox();
+    expect(Math.abs(heroAfter.y - heroBefore.y)).toBeLessThan(1);
+    expect(Math.abs(heroAfter.x - heroBefore.x)).toBeLessThan(1);
+    await page.clock.fastForward(8000);
+    await expect(trigger).toHaveAccessibleName(restoredName);
+    await expect(wrap).toHaveAttribute('data-presentation', 'compact');
+    await trigger.click();
+    await panel.getByRole('button', { name: 'Dismiss ' + restoredName }).click();
+    await expect(trigger).toHaveAccessibleName(initialName);
+    await page.keyboard.press('Escape');
+    await expect(wrap).toHaveAttribute('data-presentation', 'compact');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
+
+test('critical connectivity takes over an urgent reveal without stealing focus; manual details stay open', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-29T09:41:00Z') });
+  await page.goto('/preview/intern');
+  const wrap = page.locator('.island-wrap');
+  const trigger = page.locator('.dynamic-island');
+  await trigger.click();
+  await page.getByRole('button', { name: 'Try sample activities' }).click();
+  await expect(wrap).toHaveAttribute('data-presentation', 'notification');
+  const nav = page.getByRole('navigation', { name: 'Intern workspace' }).getByRole('link', { name: 'My Tasks' });
+  await nav.focus();
+  await page.context().setOffline(true);
+  await expect(trigger).toHaveAccessibleName('Connection lost');
+  await expect(wrap).toHaveAttribute('data-presentation', 'notification');
+  await expect(nav).toBeFocused();
+  await page.clock.fastForward(4800);
+  await expect(wrap).toHaveAttribute('data-presentation', 'notification');
+  await trigger.click();
+  await expect(wrap).toHaveAttribute('data-presentation', 'details');
+  await page.clock.fastForward(2000);
+  await expect(wrap).toHaveAttribute('data-presentation', 'details');
+  await page.context().setOffline(false);
+  await expect(trigger).toHaveAccessibleName('Upcoming assessment');
+  await expect(wrap).toHaveAttribute('data-presentation', 'details');
+  await page.keyboard.press('Escape');
+  await expect(wrap).toHaveAttribute('data-presentation', 'compact');
+  await expect(trigger).toBeFocused();
+  await page.clock.fastForward(1000);
+  await expect(wrap).toHaveAttribute('data-presentation', 'compact');
+});
+
+test('automatic notifications respect reduced motion and can be dismissed early', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/preview/intern');
+  const wrap = page.locator('.island-wrap');
+  const trigger = page.locator('.dynamic-island');
+  await trigger.click();
+  await page.getByRole('button', { name: 'Try sample activities' }).click();
+  await expect(wrap).toHaveAttribute('data-presentation', 'notification');
+  await expect(page.locator('.island-notification')).toHaveCSS('transition-duration', '0s');
+  await page.keyboard.press('Escape');
+  await expect(wrap).toHaveAttribute('data-presentation', 'compact');
+  await expect(page.locator('.island-notification')).toBeHidden();
+});

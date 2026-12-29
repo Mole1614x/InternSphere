@@ -115,6 +115,25 @@ button:disabled { cursor: not-allowed; }
   transition: width var(--motion-expand) var(--island-spring), border-radius var(--motion-expand) var(--island-spring);
 }
 .island-surface.island-expanded { width: 430px; border-radius: 25px; }
+.island-surface.island-peeking { width: max(var(--island-compact-width, 0px), 370px); border-radius: 23px; }
+.island-surface.island-peeking[data-urgency="critical"] { width: max(var(--island-compact-width, 0px), 410px); }
+.island-surface.island-peeking[data-urgency="success"] { width: max(var(--island-compact-width, 0px), 310px); }
+/* A bounded notification grows out of the same pill and shrinks on its own.
+   The spring transition can be interrupted by higher-priority or manual states. */
+.island-notification {
+  display: grid; grid-template-rows: 0fr; width: 100%; opacity: 0; visibility: hidden; overflow: hidden;
+  color: var(--island-panel-ink); background: var(--island-panel-bg); pointer-events: none;
+  transition: grid-template-rows var(--motion-expand) var(--island-spring), opacity 160ms var(--motion-ease),
+    visibility 0s linear var(--motion-expand);
+}
+.island-notification-open { grid-template-rows: 1fr; visibility: visible; opacity: 1; transition-delay: 0s; }
+.island-notification-clip { min-height: 0; overflow: hidden; }
+.island-notification-copy { padding: 11px 19px 16px; animation: island-crossfade 200ms var(--motion-ease) both; }
+.island-notification-copy strong { display: block; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.island-notification-copy p { color: var(--island-panel-muted); font-size: 12px; margin: 4px 0 0; line-height: 1.45;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.island-notification-copy .ocean-progress { margin-top: 9px; height: 8px; }
+.island-icon-slot { display: inline-flex; flex: none; align-items: center; animation: island-crossfade 160ms var(--motion-ease) both; }
 .dynamic-island {
   display: flex; align-items: center; justify-content: center; width: 100%;
   min-height: 47px; padding: 10px 24px; border: 0; border-radius: 999px;
@@ -191,7 +210,7 @@ button.dynamic-island:active { transform: scale(.985); }
 }
 .island-satellite .island-activity-icon { width: 18px; height: 18px; }
 @keyframes island-satellite-enter { from { opacity: 0; transform: translateX(-10px) scale(.8); } }
-.island-satellite-hidden { opacity: 0; transform: translateX(-14px) scale(.7); visibility: hidden; pointer-events: none; transition-delay: 0s, 0s, var(--motion-standard); }
+.island-satellite-hidden { opacity: 0; transform: translateX(calc(-100% - 9px)) scale(.65); visibility: hidden; pointer-events: none; transition-delay: 0s, 0s, var(--motion-standard); }
 .island-indeterminate { height: 8px; border-radius: 999px; background: rgba(119,180,201,.22); overflow: hidden; }
 .island-indeterminate::before { content: ''; display: block; width: 35%; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#fa8491,#b60025); animation: island-indeterminate 1.4s ease-in-out infinite alternate; }
 @keyframes island-indeterminate { from { transform: translateX(-20%); } to { transform: translateX(205%); } }
@@ -370,7 +389,10 @@ button.dynamic-island:active { transform: scale(.985); }
   .admin-summary { grid-template-columns: 1fr; gap: 9px; }
   .admin-stat { padding: 13px 18px; }
 }
-@media (max-width: 900px) { .island-satellite { left: auto; right: 0; top: calc(100% + 5px); } }
+@media (max-width: 900px) {
+  .island-satellite { left: auto; right: 0; top: calc(100% + 5px); }
+  .island-satellite-hidden { transform: translateY(calc(-100% - 5px)) scale(.65); }
+}
 @media (max-width: 640px) {
   .ocean-shell { padding: 13px 12px 22px; }
   .workspace-top { grid-template-columns: 37px minmax(0,1fr) 37px; gap: 7px; min-height: 58px; align-items: start; }
@@ -382,7 +404,8 @@ button.dynamic-island:active { transform: scale(.985); }
   .island-head-content .island-activity-icon { width: 18px; height: 18px; }
   .island-clock-divider { height: 14px; }
   .island-wrap { top: 13px; max-width: calc(100vw - 96px); }
-  .island-surface.island-expanded { border-radius: 18px; }
+  .island-surface.island-expanded, .island-surface.island-peeking { border-radius: 18px; }
+  .island-notification-copy { padding: 9px 12px 13px; }
   .island-details { max-height: 70dvh; padding: 13px; }
   .island-satellite { left: auto; right: 0; top: calc(100% + 5px); height: 29px; min-width: 39px; padding-inline: 7px; font-size: 11px; }
   .island-satellite .island-activity-icon { width: 14px; height: 14px; }

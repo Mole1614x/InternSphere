@@ -210,6 +210,18 @@ The real workspace shows unavailable sections honestly instead of substituting m
 
 A shared workspace provider now connects administrator account and department counts to real FastAPI data and keeps the intern’s real internship-day progress. The fixed grey pill includes a small 12-hour clock, expands over the page without reflow, and exposes a single secondary activity bubble, priority/deduplication, timeout/dismissal, connectivity warnings, and optional Ocean Dark. Native damped-spring CSS and comet motion respect reduced-motion settings. Production data is not simulated; attendance, session timers, assessment events and mentor permissions remain downstream integrations. See the [architecture and activity contract](../docs/dynamic-island.md).
 
+### Event-driven Island motion refinement
+
+The Island now automatically expands for urgent and critical events and brief
+success confirmations, then returns to its compact activity. A separate React
+presentation reducer manages interruptible timers, duplicate suppression,
+manual-panel precedence and satellite transitions. It reuses the existing
+native CSS damped-spring tokens rather than introducing a second animation
+runtime. The role previews contain an explicit sample trigger; authenticated
+workspaces activate the reveal for real connectivity events or authorized
+module events as these are implemented. See the
+[activity presentation policy](../docs/dynamic-island.md#event-driven-presentation).
+
 ## 6. Verification and what Phase 1 delivers
 
 | Check | Result after the clock refinement |
