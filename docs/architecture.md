@@ -17,8 +17,8 @@ flowchart LR
 - `app/main.py`: FastAPI entry point and API wiring.
 - `app/api/`: routes and HTTP contracts. Business routes will be versioned under `app/api/v1/`.
 - `app/core/`: environment-based configuration; future authentication and authorization.
-- `app/db/`: lazy PostgreSQL engine, connection pool and request-scoped session factory; future ORM metadata.
-- `app/models/`: future relational ORM entities.
+- `app/db/`: lazy PostgreSQL engine, connection pool and request-scoped session factory; shared declarative ORM metadata.
+- `app/models/`: relational foundation models; additional domain entities will be added incrementally.
 - `app/schemas/`: future request and response validation.
 - `app/services/`: future domain logic (time tracking, scheduling, uploads and analytics).
 - `tests/`: automated checks.
@@ -27,7 +27,7 @@ Directories marked future are architectural boundaries, not implemented modules.
 
 ## Frontend boundaries
 
-The React application will separate reusable Ocean Glass components, feature pages, API clients and authentication state. It will support the admin and intern roles through protected routes. UI timers will display backend-derived time, not submit arbitrary totals.
+The React foundation separates its route tree, feature pages and centralized JSON API client. Vite proxies API requests to FastAPI in development so the browser uses a same-origin REST contract. Tailwind provides the styling foundation. Reusable Ocean Glass components and authentication state will follow. It will support the admin and intern roles through protected routes. UI timers will display backend-derived time, not submit arbitrary totals.
 
 ## Security and data
 

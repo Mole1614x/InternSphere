@@ -10,7 +10,7 @@ InternSphere is an internship management and workspace platform for administrato
 - Backend: Python, FastAPI
 - Database: PostgreSQL, SQLAlchemy, Alembic
 - Authentication: JWT with secure password hashing and role-based access
-- Testing: pytest
+- Testing: pytest, Node test runner
 - Version control: Git and GitHub
 
 ## Design direction
@@ -19,7 +19,7 @@ Ocean Glass: cool icy-blue surfaces, teal accents, subtle glass ribbons, an expa
 
 ## Development
 
-The application is being implemented incrementally. The FastAPI service and PostgreSQL connectivity are implemented. Relational models, migrations, authentication and the React workspace will be added in later phases.
+The application is being implemented incrementally. The FastAPI service and PostgreSQL connectivity are implemented. The initial identity and organization models and Alembic migration are implemented. The React/Vite/Tailwind foundation and real API connection check are implemented. Authentication, Ocean Glass workspaces and additional business-domain tables will be added in later phases.
 
 ### Start PostgreSQL (Docker Desktop / Compose)
 
@@ -47,6 +47,7 @@ cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt -r requirements-dev.txt
+python -m alembic upgrade head
 python -m uvicorn app.main:app --reload --port 8000
 ```
 
@@ -67,10 +68,25 @@ GitHub Actions also runs the backend tests using an isolated PostgreSQL service
 on pull requests and pushes to `develop` or `main`. Its test-only credentials
 are confined to the temporary CI database.
 
-These smoke tests issue harmless SELECT queries. They do not create tables,
-delete data or write records. Stop the local database with `docker compose down`
+The integration checks verify both connectivity and migrated database constraints.
+Schema tests insert synthetic records inside transactions that are rolled back.
+Run them only against a development or test database. Stop the local database with `docker compose down`
 (data persists in the volume).
 
-See [architecture notes](docs/architecture.md) for the planned module boundaries.
+### Run the frontend
+
+In a separate terminal, with the backend running:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open http://127.0.0.1:5173. The initial page checks the actual backend and database
+connection. Use Node.js 24 LTS. Run `npm test` and `npm run build` to validate
+the frontend. See [frontend instructions](frontend/README.md) for details.
+
+See [architecture notes](docs/architecture.md) and [database design](docs/database.md) for module boundaries, the ER diagram and migration workflow.
 
 Only synthetic demonstration data will be committed. Keep secrets, real intern records, private project files and credentials out of the repository.

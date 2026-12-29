@@ -46,4 +46,10 @@ jobs:
             backend/requirements.txt
             backend/requirements-dev.txt
       - run: python -m pip install -r requirements.txt -r requirements-dev.txt
+      - run: python -m alembic upgrade head
+      - run: python -m alembic check
       - run: python -m pytest -q
+      # This database is a disposable service container created for this job.
+      - run: python -m alembic downgrade base
+      - run: python -m alembic upgrade head
+      - run: python -m alembic check
