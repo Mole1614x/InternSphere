@@ -19,6 +19,8 @@ Ocean Glass: cool icy-blue surfaces, teal accents, subtle glass ribbons, an expa
 
 ## Development
 
+For the implementation history, technology choices, diagrams and next-phase roadmap, see [Phase 1 documentation](phases/Phase-1.md).
+
 The application is being implemented incrementally. The FastAPI service and PostgreSQL connectivity are implemented. The initial identity and organization models and Alembic migration are implemented. The React/Vite/Tailwind foundation, real API connection check and interactive Ocean Glass workspace design previews are implemented. The backend now includes JWT login, Argon2id passwords, role and ownership dependencies, first-login password change, token revocation, and administrator password reset. The browser login, mandatory first-login password change, logout and protected role-specific workspaces are implemented. Subsequent phases connect the remaining business modules.
 
 ### Start PostgreSQL (Docker Desktop / Compose)
