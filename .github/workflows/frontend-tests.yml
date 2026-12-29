@@ -12,6 +12,25 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: intersphere_ci
+          POSTGRES_PASSWORD: intersphere-ci-test-only
+          POSTGRES_DB: intersphere_browser_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U intersphere_ci -d intersphere_browser_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_USER: intersphere_ci
+      POSTGRES_PASSWORD: intersphere-ci-test-only
+      POSTGRES_DB: intersphere_browser_ci
+      AUTH_COOKIE_SECURE: "false"
     defaults:
       run:
         working-directory: frontend
@@ -26,21 +45,33 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps chromium --only-shell
-      - run: npm run test:e2e
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: backend/requirements.txt
       - run: python -m pip install -r ../backend/requirements.txt
-      - name: Check frontend-to-backend proxy
+      - name: Test live authentication and frontend-to-backend proxy
         run: |
+          export RUN_AUTH_E2E=1
+          export JWT_SECRET_KEY=$(openssl rand -hex 32)
+          export AUTH_E2E_ADMIN_PASSWORD=$(openssl rand -hex 18)
+          export AUTH_E2E_INTERN_PASSWORD=$(openssl rand -hex 18)
+          export AUTH_E2E_NEW_PASSWORD=$(openssl rand -hex 18)
+          for secret in "$JWT_SECRET_KEY" "$AUTH_E2E_ADMIN_PASSWORD" "$AUTH_E2E_INTERN_PASSWORD" "$AUTH_E2E_NEW_PASSWORD"; do
+            echo "::add-mask::$secret"
+          done
+          (cd ../backend && python -m alembic upgrade head && PYTHONPATH=. python tests/seed_browser_auth.py)
           (cd ../backend && exec python -m uvicorn app.main:app --host 127.0.0.1 --port 8000) &
           api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          curl --retry 15 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://127.0.0.1:8000/ready
+          npm run test:e2e -- e2e/auth.spec.js e2e/auth-live.spec.js
+          npm run build -- --mode design-preview
+          npm run test:e2e -- e2e/workspaces.spec.js
           node node_modules/vite/bin/vite.js preview --port 4173 &
           ui_pid=$!
           trap 'kill "$api_pid" "$ui_pid" 2>/dev/null || true' EXIT
-          curl --retry 15 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://127.0.0.1:8000/health
           curl --retry 15 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://127.0.0.1:4173/ -o /tmp/intersphere-index.html
           grep -q '<title>InternSphere</title>' /tmp/intersphere-index.html
           node --input-type=module <<'JS'
@@ -50,9 +81,9 @@ jobs:
           assert.equal(health.status, 200);
           assert.deepEqual(await health.json(), { status: 'ok', service: 'InternSphere' });
           const ready = await fetch(base + '/ready');
-          assert.equal(ready.status, 503); // This job has no PostgreSQL service.
+          assert.equal(ready.status, 200);
           assert.deepEqual(await ready.json(), {
-            status: 'unavailable', service: 'InternSphere', database: 'unavailable'
+            status: 'ready', service: 'InternSphere', database: 'connected'
           });
           console.log('Verified live FastAPI liveness and readiness via Vite proxy.');
           JS

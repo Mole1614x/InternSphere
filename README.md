@@ -19,7 +19,7 @@ Ocean Glass: cool icy-blue surfaces, teal accents, subtle glass ribbons, an expa
 
 ## Development
 
-The application is being implemented incrementally. The FastAPI service and PostgreSQL connectivity are implemented. The initial identity and organization models and Alembic migration are implemented. The React/Vite/Tailwind foundation, real API connection check and interactive Ocean Glass workspace design previews are implemented. The backend now includes JWT login, Argon2id passwords, role and ownership dependencies, first-login password change, token revocation, and administrator password reset. The frontend login/protected routes and additional business-domain functionality will be added in later phases.
+The application is being implemented incrementally. The FastAPI service and PostgreSQL connectivity are implemented. The initial identity and organization models and Alembic migration are implemented. The React/Vite/Tailwind foundation, real API connection check and interactive Ocean Glass workspace design previews are implemented. The backend now includes JWT login, Argon2id passwords, role and ownership dependencies, first-login password change, token revocation, and administrator password reset. The browser login, mandatory first-login password change, logout and protected role-specific workspaces are implemented. Subsequent phases connect the remaining business modules.
 
 ### Start PostgreSQL (Docker Desktop / Compose)
 
@@ -86,8 +86,8 @@ npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:5173 for the clearly labelled intern design preview; use the sidebar switch to view the admin design. The actual backend/database connection check remains at http://127.0.0.1:5173/connection. Preview data is fictional and non-persistent; it is not authenticated application data. Use Node.js 24 LTS. Run `npm test` and `npm run build` to validate
-the frontend. Browser tests: `npx playwright install chromium --only-shell`, then `npm run test:e2e` after the build. See [frontend instructions](frontend/README.md) for details.
+Open http://127.0.0.1:5173 to sign in using the administrator created by the CLI. For local HTTP development set AUTH_COOKIE_SECURE=false in your root .env (use true for HTTPS deployment). The explicit /preview/intern and /preview/admin routes are enabled only in development or a dedicated design-preview build. The backend/database connection check remains at http://127.0.0.1:5173/connection. Preview data is fictional; authenticated dashboards never substitute it for actual records. Use Node.js 24 LTS. Run `npm test` and `npm run build` to validate
+the frontend. Browser tests: see the frontend README for the separate production-auth and design-preview test builds. See [frontend instructions](frontend/README.md) for details.
 
 See [authentication](docs/authentication.md), [architecture notes](docs/architecture.md) and [database design](docs/database.md) for module boundaries, the ER diagram and migration workflow.
 

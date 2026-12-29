@@ -42,9 +42,7 @@ buttons.
 `/preview/intern` and `/preview/admin` are intentionally public design-only
 routes with clearly fictional fixtures. They do not implement authentication,
 permissions, attendance, actual work sessions, task updates, uploads, or
-Meriton AI operations. Real users and dashboard metrics will be loaded through
-the authenticated API, not these fixtures. When authentication is implemented,
-the real landing route will be protected or redirect to sign-in.
+Meriton AI operations. The real landing route leads to sign-in. Authenticated /intern and /admin routes load actual identity, calendar progress and account totals from the API. Other module data is explicitly unavailable until implemented. Preview routes are available in development or the opt-in design-preview build only.
 
 `DynamicIsland` accepts current day, total calendar days, completed calendar
 days and the next assessment as props. Day 21 means 20 full calendar days
@@ -53,8 +51,7 @@ therefore 33%, not 35%; this intentionally distinguishes elapsed days from the
 current day number. A calendar-day calculation is not an attendance count.
 
 The goal is eight productive hours. The sample 4.5h yields 56% rounded.
-Frontend bars only display values: backend logic will own working time and
-date calculation. Preview values are never sent as actual records.
+Frontend bars only display values: the backend owns internship date calculation and will own working time. Preview values are never sent as actual records.
 
 ## Testing
 

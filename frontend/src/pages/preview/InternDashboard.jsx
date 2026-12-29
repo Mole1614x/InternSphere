@@ -12,7 +12,7 @@ function greeting() {
 
 export default function InternDashboard() {
   const { data, base } = useOutletContext();
-  const progress = percentage(data.work.hours, data.work.target);
+  const progress = data.work ? percentage(data.work.hours, data.work.target) : null;
   return (
     <>
       <header className="workspace-hero">
@@ -31,22 +31,23 @@ export default function InternDashboard() {
           </div>
           <div className="today-content">
             <GlassCard as="div" className="today-focus">
-              <div className="progress-label"><Link to={`${base}/work-hours`}>Working hours</Link><span><strong>{data.work.hours}</strong> / {data.work.target} h</span></div>
-              <ProgressBar value={progress} label="Daily productive working hours" />
+              <div className="progress-label"><Link to={`${base}/work-hours`}>Working hours</Link><span><strong>{data.work?.hours ?? '—'}</strong> / {data.work?.target ?? 8} h</span></div>
+              {data.work ? <ProgressBar value={progress} label="Daily productive working hours" /> : <p className="workspace-status">Work tracking is not connected yet.</p>}
               <ul className="today-tasks" aria-label="Today's tasks">
-                {data.tasks.map((task) => <li key={task.id} className={task.status === 'Completed' ? 'task-complete' : ''}>
+                {(data.tasks || []).map((task) => <li key={task.id} className={task.status === 'Completed' ? 'task-complete' : ''}>
                   <span className="task-mark" aria-hidden="true">{task.status === 'Completed' ? <Check size={16} /> : <Square size={21} strokeWidth={1.6} />}</span>
                   <span>{task.title}</span><span className="sr-only">{task.status}</span>
                 </li>)}
               </ul>
+              {!data.tasks && <p className="workspace-status">Task assignments are not connected yet.</p>}
               <Link className="text-link" to={`${base}/tasks`}>View tasks <ArrowRight size={16} aria-hidden="true" /></Link>
             </GlassCard>
             <div className="today-stats">
               <GlassCard className="stat-tile" as="div">
-                <Clock3 aria-hidden="true" /><div><strong>{data.work.hours} h</strong><span>Today's work</span></div>
+                <Clock3 aria-hidden="true" /><div><strong>{data.work?.hours ?? '—'} h</strong><span>Today's work</span></div>
               </GlassCard>
               <GlassCard className="stat-tile" as="div">
-                <ChartNoAxesColumnIncreasing aria-hidden="true" /><div><strong>{Math.round(progress)}%</strong><span>Daily goal</span></div>
+                <ChartNoAxesColumnIncreasing aria-hidden="true" /><div><strong>{progress === null ? '—' : Math.round(progress) + '%'}</strong><span>Daily goal</span></div>
               </GlassCard>
             </div>
           </div>
@@ -57,9 +58,9 @@ export default function InternDashboard() {
             <div><h2 id="next-heading">Next up</h2><p>Your next mandatory assessment.</p></div>
           </div>
           <GlassCard as="div" className="next-detail">
-            <h3>{data.next.title}</h3>
+            {data.next ? <><h3>{data.next.title}</h3>
             <p><CalendarDays aria-hidden="true" />{data.next.milestone}</p>
-            <p><Clock3 aria-hidden="true" />{data.next.timing}</p>
+            <p><Clock3 aria-hidden="true" />{data.next.timing}</p></> : <p className="workspace-status">Assessment scheduling is not connected yet.</p>}
             <Link className="ocean-button" to={`${base}/assessments`}>View details <ArrowRight aria-hidden="true" size={19} /></Link>
           </GlassCard>
         </GlassCard>

@@ -46,14 +46,16 @@ dialog as a bearer value. Tokens must be kept private.
 | Method | Path | Authorization |
 |---|---|---|
 | POST | /api/v1/auth/login | Email and password JSON |
-| GET | /api/v1/auth/me | Active bearer identity, including first login |
+| POST | /api/v1/auth/browser/login | Same-origin browser login; sets HttpOnly cookie |
+| GET | /api/v1/auth/me | Active bearer or browser identity, including first login |
 | POST | /api/v1/auth/change-password | Active bearer identity, current_password and new_password |
-| POST | /api/v1/auth/logout | Active bearer identity |
+| POST | /api/v1/auth/browser/change-password | Browser session and current/new password; rotates cookie |
+| POST | /api/v1/auth/logout | Active bearer or browser identity; clears browser cookie |
 | GET | /api/v1/admin/summary | Administrator, password changed |
 | GET | /api/v1/intern/profile | Intern, password changed; authenticated ownership |
 | POST | /api/v1/admin/interns/{user_id}/reset-password | Administrator, password changed; new_password JSON |
 
-Login and change-password return `access_token`, `token_type`, `expires_in`,
+Bearer login and change-password return `access_token`, `token_type`, `expires_in`,
 and sanitized `user` data. The user contains role, first-login password flag
 and (where configured) the person's actual internship profile, department and
 calendar dates. No hash or token revision is exposed. Reset and logout return
@@ -96,9 +98,23 @@ flowchart TD
 
 ## Deployment boundaries
 
-This phase exposes bearer APIs only. React login and protected routes come in
-the next phase; design preview routes remain explicitly fictional. There is no
-refresh-token flow or persistent browser token storage implemented yet.
+The React login uses the browser endpoints; their JSON response contains only
+the user and expires_in, never the token. A host-only HttpOnly, SameSite=Strict
+cookie scoped to /api/v1 carries the JWT. Secure defaults to true; set
+AUTH_COOKIE_SECURE=false only on local HTTP. Use HTTPS and same-origin API
+proxying in production. Unsafe cookie-authenticated requests (and browser login)
+require X-InternSphere-Request: 1 and reject cross-site/same-site Fetch Metadata.
+Do not enable permissive cross-origin credentialed CORS. Bearer API requests
+continue to work independently for Swagger and non-browser clients.
+
+The login state is restored via /auth/me on refresh and checked periodically
+while signed in. A 401 on a protected API request returns the user to login;
+the default session expires after 30 minutes and has no refresh-token flow.
+No credentials or JWTs are persisted in JavaScript storage. The server derives
+calendar-day progress from the joining/end dates using ORGANIZATION_TIMEZONE
+(default Asia/Kolkata). Completed days exclude the current day until it ends.
+Calendar days are not attendance or productive working days. Design previews
+are opt-in in production builds and do not access real records.
 
 A bounded in-process login limiter permits 20 attempts per ASGI client address
 per 60 seconds. This is a basic single-process safeguard, not a distributed
