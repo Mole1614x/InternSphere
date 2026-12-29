@@ -194,7 +194,7 @@ flowchart LR
     PREF -->|Yes| END["Render final state immediately"]
     PREF -->|No| CSS["Shared CSS duration + easing"]
     CSS --> FRAME["Browser-paced transform / opacity"]
-    CSS --> FLOW["Island expansion in document flow"]
+    CSS --> FLOW["Island expansion inside fixed overlay"]
     FRAME --> END
     FLOW --> END
 ```
@@ -205,6 +205,10 @@ clock and page hierarchy. It uses a 280 ms route transition, 360 ms expansion,
 is attempted; the browser and hardware determine achievable refresh rate.
 
 The real workspace shows unavailable sections honestly instead of substituting mock tasks, assessments or work hours. The separately hosted private preview uses simulated API responses and fictional accounts. It is a UI demonstration, not a production FastAPI/PostgreSQL deployment.
+
+### Phase 1.11 extension — role-based activity hub
+
+A shared workspace provider now connects administrator account and department counts to real FastAPI data and keeps the intern’s real internship-day progress. The fixed grey pill includes a small 12-hour clock, expands over the page without reflow, and exposes a single secondary activity bubble, priority/deduplication, timeout/dismissal, connectivity warnings, and optional Ocean Dark. Native damped-spring CSS and comet motion respect reduced-motion settings. Production data is not simulated; attendance, session timers, assessment events and mentor permissions remain downstream integrations. See the [architecture and activity contract](../docs/dynamic-island.md).
 
 ## 6. Verification and what Phase 1 delivers
 

@@ -18,11 +18,13 @@ test('intern dashboard follows the approved design and uses eight-hour progress'
   await expect(page.getByText('Design preview · Sample data')).toBeVisible();
 });
 
-test('Dynamic Island toggles, supports keyboard and outside dismissal, and does not overlap greeting', async ({ page }) => {
+test('Dynamic Island overlays without layout shift and supports keyboard and outside dismissal', async ({ page }) => {
   await page.goto('/preview/intern');
   const trigger = page.getByRole('button', { name: 'Internship Day: 21 / 60' });
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByText('Completed days')).toBeHidden();
+  await page.locator('.workspace-content').evaluate(el => Promise.allSettled(el.getAnimations().map(a => a.finished)));
+  const before = await page.locator('.workspace-hero').boundingBox();
   await trigger.focus();
   await page.keyboard.press('Enter');
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
@@ -30,9 +32,10 @@ test('Dynamic Island toggles, supports keyboard and outside dismissal, and does 
   await expect(page.getByText('Remaining days')).toBeVisible();
   await expect(page.getByRole('progressbar', { name: 'Overall internship progress' })).toHaveAttribute('aria-valuenow', '33');
   await expect.poll(async () => {
-    const panel = await page.locator('.island-panel').boundingBox();
     const greeting = await page.locator('.workspace-hero').boundingBox();
-    return panel.y + panel.height <= greeting.y;
+    const pill = await trigger.boundingBox();
+    return Math.abs(greeting.y - before.y) < 1 && Math.abs(greeting.x - before.x) < 1 &&
+      Math.abs(pill.x + pill.width / 2 - 720) < 3 && pill.y < 35;
   }).toBeTruthy();
   await page.keyboard.press('Escape');
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
@@ -54,7 +57,7 @@ test('navigation and both role previews are functional', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Departments', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'View departments' }).click();
   await expect(page.getByRole('heading', { name: 'Departments', exact: true })).toBeVisible();
-  await expect(page.getByText('Quantum Computing', { exact: true })).toBeVisible();
+  await expect(page.locator('#workspace-main').getByText('Quantum Computing', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Intern preview' }).click();
   await expect(page).toHaveURL(/\/preview\/intern$/);
 });
@@ -191,4 +194,52 @@ test('clock only replaces changed digits as the minute advances', async ({ page 
   await expect(clock.locator('.clock-digit[data-test-marker="before"]')).toHaveCount(3);
   await expect(clock.locator('.clock-accent')).toHaveText('0');
   await expect(clock.locator('.clock-accent')).toHaveCSS('color', 'rgb(230, 0, 35)');
+});
+
+
+test('admin activity overview has real-shaped sample counts, scoped departments and persistent priority queue', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-29T09:41:00Z') });
+  await page.goto('/preview/admin');
+  const initial = page.getByRole('button', { name: '38 active accounts', exact: true });
+  await expect(initial).toBeVisible();
+  await initial.click();
+  const panel = page.getByRole('region', { name: 'Organization activity' });
+  await expect(panel).toContainText('Account activity, not attendance');
+  await expect(panel.locator('.island-department-row')).toHaveCount(6);
+  await expect(panel.getByRole('progressbar', { name: 'Artificial Intelligence enabled accounts' })).toHaveAttribute('aria-valuenow', '83');
+  await panel.getByRole('link', { name: 'Artificial Intelligence', exact: true }).click();
+  await expect(page).toHaveURL(/departments\?department=1/);
+  await expect(page.locator('main .detail-list li')).toHaveCount(1);
+  await expect(page.locator('main .detail-list li')).toContainText('Artificial Intelligence');
+  await initial.click();
+  await panel.getByRole('button', { name: 'Try sample activities' }).click();
+  const urgent = page.getByRole('button', { name: '4 assessment deadlines', exact: true });
+  await expect(urgent).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'More activity: 6 project reviews pending' })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Administrator workspace' }).getByRole('link', { name: 'Dashboard', exact: true }).click();
+  await expect(urgent).toBeVisible();
+  await page.clock.fastForward(13000);
+  const secondary = page.getByRole('button', { name: '6 project reviews pending', exact: true });
+  await expect(secondary).toBeVisible();
+  await secondary.click();
+  await panel.getByRole('button', { name: 'Dismiss 6 project reviews pending' }).click();
+  await expect(initial).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(page.locator('.island-satellite:visible')).toHaveCount(0);
+});
+
+test('appearance is opt-in, reversible and preserved across refresh', async ({ page }) => {
+  await page.goto('/preview/intern/settings');
+  await expect(page.locator('.ocean-shell')).toHaveAttribute('data-theme', 'light');
+  await page.getByRole('button', { name: 'Ocean Dark' }).click();
+  await expect(page.locator('.ocean-shell')).toHaveAttribute('data-theme', 'dark');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Ocean Dark' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Internship Day: 21 / 60' }).click();
+  await expect(page.getByRole('region', { name: 'Internship activity' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Ocean Light' }).click();
+  await expect(page.locator('.ocean-shell')).toHaveAttribute('data-theme', 'light');
 });

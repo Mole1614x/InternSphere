@@ -1,5 +1,5 @@
 """Explicit authentication request and response contracts (never expose hashes)."""
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, field_validator
@@ -83,7 +83,15 @@ class BrowserSessionResponse(BaseModel):
     user: UserPublic
 
 
+class DepartmentAccountSummary(DepartmentPublic):
+    is_active: bool
+    total_interns: int = Field(ge=0)
+    active_interns: int = Field(ge=0)
+
+
 class AdminSummary(BaseModel):
-    total_interns: int
-    active_interns: int
-    inactive_interns: int
+    total_interns: int = Field(ge=0)
+    active_interns: int = Field(ge=0)
+    inactive_interns: int = Field(ge=0)
+    departments: list[DepartmentAccountSummary]
+    as_of: datetime

@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { ArrowLeftRight, CalendarDays, Menu, X, LogOut } from 'lucide-react';
+import { ArrowLeftRight, Menu, X, LogOut } from 'lucide-react';
 import { useAuth } from '../../features/auth/AuthProvider.jsx';
 import DynamicIsland from './DynamicIsland.jsx';
+import ActivityProvider from '../../features/island/ActivityProvider.jsx';
 import { internNav, adminNav } from '../../features/workspace/navigation.js';
 import { internPreview, adminPreview } from '../../features/workspace/previewData.js';
 
@@ -80,18 +81,32 @@ function Sidebar({ role, base, onNavigate, preview }) {
 export default function WorkspaceLayout({ role, preview = false }) {
   const { user } = useAuth();
   const base = preview ? `/preview/${role}` : `/${role}`;
-  const location = useLocation();
-  // A new route mounts fresh controls, so the expanded capsule cannot obscure a
-  // destination page after navigation.
-  const [mobileOpen, setMobileOpen] = useState(false);
+
   const profile = user?.intern_profile;
   const data = preview ? (role === 'intern' ? internPreview : adminPreview) : {
     name: user.full_name, department: profile?.department?.name || 'Department not assigned',
     internship: profile ? { currentDay: profile.current_day, completedDays: profile.completed_days, totalDays: profile.total_days } : null,
     work: null, tasks: null, next: null, user,
   };
+  const scope = preview ? 'preview:' + role : role + ':' + user.id;
+  return <ActivityProvider key={scope} role={role} scope={scope} preview={preview} data={data}>
+    <WorkspaceShell role={role} preview={preview} data={data} base={base} user={user} />
+  </ActivityProvider>;
+}
+
+function WorkspaceShell({ role, preview, data, base, user }) {
+  const location = useLocation();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [theme, setTheme] = useState(() => {
+    try { return localStorage.getItem('intersphere-appearance') === 'dark' ? 'dark' : 'light'; }
+    catch { return 'light'; }
+  });
+  function changeTheme(value) {
+    setTheme(value);
+    try { localStorage.setItem('intersphere-appearance', value); } catch { /* preference only */ }
+  }
   return (
-    <div className="ocean-shell">
+    <div className="ocean-shell" data-theme={theme}>
       <div className="ocean-ribbons" aria-hidden="true"><i /><i /><i /><i /></div>
       <a className="skip-link" href="#workspace-main">Skip to content</a>
       <div className="workspace-top">
@@ -101,9 +116,7 @@ export default function WorkspaceLayout({ role, preview = false }) {
           onClick={() => setMobileOpen((open) => !open)}>
           {mobileOpen ? <X /> : <Menu />}
         </button>
-        {role === 'intern'
-          ? (data.internship ? <DynamicIsland key={location.pathname} internship={data.internship} next={data.next} assessmentPath={`${base}/assessments`} /> : <div className="dynamic-island admin-island"><CalendarDays aria-hidden="true" /> <span>Internship not configured</span></div>)
-          : <div className="dynamic-island admin-island"><CalendarDays aria-hidden="true" /> <span>Organization overview</span></div>}
+        <DynamicIsland data={data} base={base} />
         <Link className="glass-icon profile-link" to={role === 'intern' ? `${base}/profile` : `${base}/settings`} aria-label={role === 'intern' ? 'Your profile' : 'Admin settings'}>
           <span className="profile-initial" aria-hidden="true">{preview ? (role === 'intern' ? 'A' : 'AD') : user.full_name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</span>
         </Link>
@@ -114,7 +127,7 @@ export default function WorkspaceLayout({ role, preview = false }) {
         </aside>
         <main id="workspace-main" className="workspace-main" tabIndex={-1}>
           <div className="workspace-content" key={location.pathname}>
-            <Outlet context={{ role, data, base, preview }} />
+            <Outlet context={{ role, data, base, preview, theme, changeTheme }} />
           </div>
         </main>
       </div>

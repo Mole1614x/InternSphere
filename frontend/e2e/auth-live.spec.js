@@ -16,6 +16,13 @@ test('real admin session, database summary, refresh, logout', async ({ page, con
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole('heading', { name: 'Browser Administrator' })).toBeVisible();
   await expect(page.locator('.admin-stat').filter({ hasText: 'Total interns' })).toContainText('1');
+  const active = page.getByRole('button', { name: '1 active accounts', exact: true });
+  await expect(active).toBeVisible();
+  await active.click();
+  const overview = page.getByRole('region', { name: 'Organization activity' });
+  await expect(overview.locator('.island-department-row')).toHaveCount(6);
+  await expect(overview.getByRole('progressbar', { name: 'Artificial Intelligence enabled accounts' })).toHaveAttribute('aria-valuenow', '100');
+  await page.keyboard.press('Escape');
   const cookie = (await context.cookies()).find((item) => item.name === 'intersphere_session');
   expect(cookie?.httpOnly).toBe(true);
   expect(cookie?.sameSite).toBe('Strict');

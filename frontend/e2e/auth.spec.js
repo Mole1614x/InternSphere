@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-async function mockAuth(page, role, first = false) {
+async function mockAuth(page, role, first = false, control = {}) {
   let signedIn = false;
   const user = { id: 7, full_name: role === 'admin' ? 'Test Administrator' : 'Test Intern',
     email: 'test@example.com', is_active: true, role, must_change_password: first,
@@ -26,7 +26,14 @@ async function mockAuth(page, role, first = false) {
       signedIn = false;
       return route.fulfill({ status: 204 });
     }
-    if (path.endsWith('/admin/summary')) return respond(200, { total_interns: 7, active_interns: 5, inactive_interns: 2 });
+    if (path.endsWith('/admin/summary')) {
+      control.requests = (control.requests || 0) + 1;
+      if (control.fail) return respond(503, {});
+      const active = control.active ?? 5;
+      return respond(200, { total_interns: 7, active_interns: active, inactive_interns: 7 - active,
+        departments: [{ id: 1, code: 'ai', name: 'Artificial Intelligence', is_active: true, total_interns: 7, active_interns: active }],
+        as_of: '2026-12-29T12:00:00Z' });
+    }
     return respond(404, {});
   });
 }
@@ -88,4 +95,31 @@ test('production build does not expose sample workspace routes', async ({ page }
   await mockAuth(page, 'intern');
   await page.goto('/preview/intern');
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+});
+
+test('admin snapshot is shared across routes and reconciles after API failure', async ({ page }) => {
+  const control = {};
+  await mockAuth(page, 'admin', false, control);
+  await page.goto('/');
+  await login(page);
+  const primary = page.getByRole('button', { name: '5 active accounts', exact: true });
+  await expect(primary).toBeVisible();
+  await expect(page.locator('.admin-stat').filter({ has: page.getByText('Active accounts', { exact: true }) })).toContainText('5');
+  await primary.click();
+  const panel = page.getByRole('region', { name: 'Organization activity' });
+  await expect(panel).toContainText('Artificial Intelligence');
+  await expect(panel.getByRole('button', { name: 'Try sample activities' })).toHaveCount(0);
+  await panel.getByRole('link', { name: 'Artificial Intelligence' }).click();
+  await expect(page.locator('main .detail-list li')).toContainText('5 enabled accounts');
+  expect(control.requests).toBeLessThanOrEqual(2); // React dev Strict Mode may mount twice.
+  control.fail = true;
+  await primary.click();
+  await panel.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Updates unavailable', exact: true })).toBeVisible();
+  await expect(panel).toContainText('Last known snapshot');
+  control.fail = false;
+  control.active = 6;
+  await panel.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(page.getByRole('button', { name: '6 active accounts', exact: true })).toBeVisible();
+  await expect(page.locator('main .detail-list li')).toContainText('6 enabled accounts');
 });

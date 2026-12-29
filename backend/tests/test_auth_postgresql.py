@@ -1,6 +1,6 @@
 """Real PostgreSQL API tests; only run against a disposable migrated database."""
 import os
-from datetime import date
+from datetime import date, datetime
 from secrets import token_urlsafe
 from uuid import uuid4
 
@@ -91,6 +91,24 @@ def test_admin_bootstrap_and_login_with_role_summary(accounts):
     result = summary.json()
     assert result["active_interns"] >= 1
     assert result["total_interns"] == result["active_interns"] + result["inactive_interns"]
+    assert datetime.fromisoformat(result["as_of"]).tzinfo is not None
+    departments = {d["code"]: d for d in result["departments"]}
+    assert len(departments) >= 6
+    ai = departments["artificial_intelligence"]
+    assert ai["active_interns"] >= 1
+    assert ai["total_interns"] >= ai["active_interns"]
+    assert all(0 <= d["active_interns"] <= d["total_interns"] for d in departments.values())
+    assert all("email" not in d and "password_hash" not in d for d in departments.values())
+    assert client.get("/api/v1/admin/summary").status_code == 401
+    # Deactivation must change the account count, never imply attendance status.
+    with get_session_factory()() as db:
+        db.get(User, intern_id).is_active = False
+        db.commit()
+    changed = client.get("/api/v1/admin/summary", headers=headers).json()
+    assert changed["active_interns"] == result["active_interns"] - 1
+    ai_changed = next(d for d in changed["departments"] if d["code"] == "artificial_intelligence")
+    assert ai_changed["active_interns"] == ai["active_interns"] - 1
+    assert ai_changed["total_interns"] == ai["total_interns"]
     assert client.get("/api/v1/intern/profile", headers=headers).status_code == 403
     with get_session_factory()() as db:
         stored = db.get(User, admin_id)

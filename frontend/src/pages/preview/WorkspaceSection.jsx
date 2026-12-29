@@ -1,22 +1,55 @@
 import { ArrowLeft } from 'lucide-react';
-import { Link, useOutletContext, useParams } from 'react-router-dom';
+import { Link, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import { internNav, adminNav } from '../../features/workspace/navigation.js';
 import GlassCard from '../../components/ocean/GlassCard.jsx';
 import ProgressBar from '../../components/ocean/ProgressBar.jsx';
 import { percentage } from '../../features/workspace/progress.js';
+import { useIslandActivities } from '../../features/island/ActivityProvider.jsx';
 
 export default function WorkspaceSection() {
   const { section } = useParams();
-  const { role, data, base, preview } = useOutletContext();
+  const { role, data, base, preview, theme, changeTheme } = useOutletContext();
+  const { admin } = useIslandActivities();
+  const [search] = useSearchParams();
   const config = (role === 'intern' ? internNav : adminNav).find((item) => item.path === section);
   if (!config) return <GlassCard className="secondary-panel"><h1>Page not found</h1><Link className="text-link" to={base}>Back to dashboard</Link></GlassCard>;
+
+  if (section === 'departments' && role === 'admin') {
+    const all = admin.snapshot?.departments || [];
+    const selected = search.get('department');
+    const departments = selected === null ? all : all.filter((d) => String(d.id) === selected);
+    return <section className="secondary-page">
+      <Link className="text-link" to={base}><ArrowLeft size={17} aria-hidden="true" /> Dashboard</Link>
+      <h1>Departments</h1>
+      <GlassCard className="secondary-panel">
+        {selected !== null && <Link className="text-link" to={base + '/departments'}>All departments</Link>}
+        {preview && <p className="detail-note">Design preview · Sample data</p>}
+        {admin.status === 'stale' && <p role="status">Account data may be outdated. <button className="text-link" onClick={admin.refresh}>Retry</button></p>}
+        <ul className="detail-list">{departments.map((d) => <li key={d.id}><div><strong>{d.name}</strong><span>{d.active_interns} enabled accounts{!d.is_active ? ' · Inactive department' : ''}</span></div><span>{d.total_interns} interns</span></li>)}</ul>
+        {!departments.length && <p>{admin.snapshot ? 'No matching departments.' : 'Department data unavailable.'}</p>}
+        {!preview && <p className="detail-note">Account counts are read-only. Department management controls arrive in Phase 2.</p>}
+      </GlassCard>
+    </section>;
+  }
+
+  if (section === 'settings') return <section className="secondary-page">
+    <Link className="text-link" to={base}><ArrowLeft size={17} aria-hidden="true" /> Dashboard</Link>
+    <h1>Settings</h1>
+    <GlassCard className="secondary-panel">
+      <h2>Appearance</h2>
+      <div className="appearance-options" role="group" aria-label="Workspace appearance">
+        <button type="button" aria-pressed={theme === 'light'} onClick={() => changeTheme('light')}>Ocean Light</button>
+        <button type="button" aria-pressed={theme === 'dark'} onClick={() => changeTheme('dark')}>Ocean Dark</button>
+      </div>
+      {!preview && <div className="island-section"><h2>Account security</h2><p>{data.user.email}</p><Link className="ocean-button" to="/change-password">Change password</Link></div>}
+    </GlassCard>
+  </section>;
 
   if (!preview) return <section className="secondary-page">
     <Link className="text-link" to={base}><ArrowLeft size={17} aria-hidden="true" /> Dashboard</Link>
     <h1>{config.title}</h1>
     <GlassCard className="secondary-panel">
-      {section === 'settings' ? <><h2>Account security</h2><p>{data.user.email}</p><Link className="ocean-button" to="/change-password">Change password</Link></> :
-        section === 'profile' ? <><h2>{data.name}</h2><p>{data.user.email}</p><p>{data.department} · Intern</p>
+      {section === 'profile' ? <><h2>{data.name}</h2><p>{data.user.email}</p><p>{data.department} · Intern</p>
           {data.user.intern_profile && <dl className="profile-fields">
             <dt>Joining date</dt><dd>{data.user.intern_profile.joining_date}</dd><dt>End date</dt><dd>{data.user.intern_profile.end_date}</dd>
             <dt>Duration</dt><dd>{data.user.intern_profile.duration}</dd>
@@ -26,8 +59,7 @@ export default function WorkspaceSection() {
   </section>;
 
   const intern = role === 'intern';
-  const supported = intern && ['tasks', 'work-hours', 'assessments', 'profile'].includes(section)
-    || !intern && section === 'departments';
+  const supported = intern && ['tasks', 'work-hours', 'assessments', 'profile'].includes(section);
 
   return (
     <section className="secondary-page">
@@ -47,7 +79,6 @@ export default function WorkspaceSection() {
           <p className="detail-note">Assessment scheduling and Meriton AI launching will be connected in the assessment module.</p>
         </>}
         {intern && section === 'profile' && <><h2>{data.name}</h2><p>{data.department} · Intern</p><p className="detail-note">This is a fictional account for the design preview.</p></>}
-        {!intern && section === 'departments' && <ul className="detail-list">{data.departments.map((d) => <li key={d.name}><strong>{d.name}</strong><span>{d.count} interns</span></li>)}</ul>}
       </GlassCard>
     </section>
   );
