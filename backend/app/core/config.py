@@ -1,0 +1,48 @@
+"""Environment-based settings shared by the application and database."""
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import URL
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+
+
+class DatabaseConfigurationError(RuntimeError):
+    """Required database configuration is missing."""
+
+
+class Settings(BaseSettings):
+    """Read deployment settings from the environment or the root .env file."""
+
+    model_config = SettingsConfigDict(
+        env_file=PROJECT_ROOT / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    postgres_user: str = "intersphere"
+    postgres_password: SecretStr | None = None
+    postgres_db: str = "intersphere"
+    postgres_host: str = "127.0.0.1"
+    postgres_port: int = Field(default=5432, ge=1, le=65535)
+
+    def database_url(self) -> URL:
+        if not self.postgres_password or not self.postgres_password.get_secret_value():
+            raise DatabaseConfigurationError("Set POSTGRES_PASSWORD before connecting.")
+        # URL.create handles passwords containing characters such as @ and : safely.
+        return URL.create(
+            drivername="postgresql+psycopg",
+            username=self.postgres_user,
+            password=self.postgres_password.get_secret_value(),
+            host=self.postgres_host,
+            port=self.postgres_port,
+            database=self.postgres_db,
+        )
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Load configuration once per application process."""
+    return Settings()
