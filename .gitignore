@@ -35,3 +35,7 @@ media/
 .DS_Store
 .idea/
 .vscode/
+
+# Browser test output
+playwright-report/
+test-results/
