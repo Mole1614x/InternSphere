@@ -59,6 +59,12 @@ class ProfilePublic(BaseModel):
     completed_days: int
     remaining_days: int
     as_of_date: date
+    duration_id: int
+    custom_duration_days: int | None
+    progress_percentage: float
+    current_week: int
+    total_weeks: int
+    internship_status: Literal["upcoming", "ongoing", "completed"]
 
 
 class UserPublic(BaseModel):
