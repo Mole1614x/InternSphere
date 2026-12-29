@@ -15,23 +15,23 @@ flowchart LR
 ## Backend boundaries
 
 - `app/main.py`: FastAPI entry point and API wiring.
-- `app/api/`: routes and HTTP contracts. Business routes will be versioned under `app/api/v1/`.
-- `app/core/`: environment-based configuration; future authentication and authorization.
+- `app/api/`: routes and HTTP contracts. Business routes are versioned under `app/api/v1/`; reusable authorization dependencies live in `app/api/dependencies.py`.
+- `app/core/`: environment-based configuration, Argon2id password hashing, JWT signing/validation, bounded login throttling.
 - `app/db/`: lazy PostgreSQL engine, connection pool and request-scoped session factory; shared declarative ORM metadata.
 - `app/models/`: relational foundation models; additional domain entities will be added incrementally.
-- `app/schemas/`: future request and response validation.
-- `app/services/`: future domain logic (time tracking, scheduling, uploads and analytics).
+- `app/schemas/`: explicit request and response validation, safe authentication contracts.
+- `app/services/`: authentication services; future time tracking, scheduling, uploads and analytics.
 - `tests/`: automated checks.
 
 Directories marked future are architectural boundaries, not implemented modules. They will be introduced alongside their first real implementations.
 
 ## Frontend boundaries
 
-The React foundation separates its route tree, feature pages and centralized JSON API client. Vite proxies API requests to FastAPI in development so the browser uses a same-origin REST contract. Tailwind provides the styling foundation. Reusable Ocean Glass components and authentication state will follow. It will support the admin and intern roles through protected routes. UI timers will display backend-derived time, not submit arbitrary totals.
+The React foundation separates its route tree, feature pages and centralized JSON API client. Vite proxies API requests to FastAPI in development so the browser uses a same-origin REST contract. Tailwind provides the styling foundation. Reusable Ocean Glass components and a shared workspace layout power clearly labelled fictional design previews. The real connection checker remains available at /connection. Authentication state and protected workspaces will follow. It will support the admin and intern roles through protected routes. UI timers will display backend-derived time, not submit arbitrary totals.
 
 ## Security and data
 
-JWT authentication and role/ownership checks will be enforced on the backend. Passwords will be hashed, and project files will be kept outside public web paths. No genuine intern data or secrets belong in Git. Meriton integration will use an explicitly identified mock if no supported API is provided.
+JWT authentication, forced first-password change, account status, token revocation and role/ownership checks are enforced by backend dependencies. Passwords are hashed using Argon2id. Project files will be kept outside public web paths. See [authentication](authentication.md) for specific API and deployment boundaries. No genuine intern data or secrets belong in Git. Meriton integration will use an explicitly identified mock if no supported API is provided.
 
 ## Service probes
 

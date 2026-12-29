@@ -1,0 +1,80 @@
+"""Explicit authentication request and response contracts (never expose hashes)."""
+from datetime import date
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, field_validator
+
+Password = Annotated[SecretStr, Field(min_length=1, max_length=128)]
+NewPassword = Annotated[SecretStr, Field(min_length=12, max_length=128)]
+
+
+class LoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: EmailStr
+    password: Password
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def trim_email(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class ChangePasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current_password: Password
+    new_password: NewPassword
+
+
+class ResetPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    new_password: NewPassword
+
+
+class AdminCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: EmailStr
+    full_name: Annotated[str, Field(min_length=1, max_length=150)]
+    password: NewPassword
+
+    @field_validator("full_name", "email", mode="before")
+    @classmethod
+    def trim_identity(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class DepartmentPublic(BaseModel):
+    id: int
+    code: str
+    name: str
+
+
+class ProfilePublic(BaseModel):
+    id: int
+    department: DepartmentPublic
+    duration: str
+    joining_date: date
+    end_date: date
+    total_days: int
+
+
+class UserPublic(BaseModel):
+    id: int
+    email: str
+    full_name: str
+    role: Literal["admin", "intern"]
+    is_active: bool
+    must_change_password: bool
+    intern_profile: ProfilePublic | None = None
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    expires_in: int
+    user: UserPublic
+
+
+class AdminSummary(BaseModel):
+    total_interns: int
+    active_interns: int
+    inactive_interns: int

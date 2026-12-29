@@ -19,7 +19,7 @@ Ocean Glass: cool icy-blue surfaces, teal accents, subtle glass ribbons, an expa
 
 ## Development
 
-The application is being implemented incrementally. The FastAPI service and PostgreSQL connectivity are implemented. The initial identity and organization models and Alembic migration are implemented. The React/Vite/Tailwind foundation and real API connection check are implemented. Authentication, Ocean Glass workspaces and additional business-domain tables will be added in later phases.
+The application is being implemented incrementally. The FastAPI service and PostgreSQL connectivity are implemented. The initial identity and organization models and Alembic migration are implemented. The React/Vite/Tailwind foundation, real API connection check and interactive Ocean Glass workspace design previews are implemented. The backend now includes JWT login, Argon2id passwords, role and ownership dependencies, first-login password change, token revocation, and administrator password reset. The frontend login/protected routes and additional business-domain functionality will be added in later phases.
 
 ### Start PostgreSQL (Docker Desktop / Compose)
 
@@ -29,6 +29,7 @@ From the repository root:
 cp .env.example .env
 # Set POSTGRES_PASSWORD in .env to a unique random password.
 # Generate one locally with: openssl rand -hex 24
+# Also set JWT_SECRET_KEY to a separate random key (openssl rand -hex 32).
 docker compose up -d db
 docker compose ps
 ```
@@ -48,6 +49,8 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt -r requirements-dev.txt
 python -m alembic upgrade head
+# Interactive setup: create your first administrator (no default credentials).
+python -m app.cli.create_admin --email admin@example.com --name "Administrator"
 python -m uvicorn app.main:app --reload --port 8000
 ```
 
@@ -56,12 +59,12 @@ python -m uvicorn app.main:app --reload --port 8000
 - Swagger UI: http://localhost:8000/docs
 - OpenAPI schema: http://localhost:8000/openapi.json
 
-In another terminal, from `backend/` with the virtual environment activated, run `python -m unittest discover -s tests -v` to verify the initial API. The same tests can also run with pytest.
+In another terminal, from `backend/` with the virtual environment activated, run `python -m pytest -q` to verify the API and authentication contracts.
 
 To run the opt-in integration checks against the configured PostgreSQL instance:
 
 ```bash
-RUN_DB_INTEGRATION=1 python -m unittest discover -s tests -v
+RUN_DB_INTEGRATION=1 python -m pytest -q
 ```
 
 GitHub Actions also runs the backend tests using an isolated PostgreSQL service
@@ -69,7 +72,7 @@ on pull requests and pushes to `develop` or `main`. Its test-only credentials
 are confined to the temporary CI database.
 
 The integration checks verify both connectivity and migrated database constraints.
-Schema tests insert synthetic records inside transactions that are rolled back.
+Schema tests insert synthetic records inside rolled-back transactions. Authentication integration tests also create and delete uniquely identified synthetic accounts; run these only against a disposable test database.
 Run them only against a development or test database. Stop the local database with `docker compose down`
 (data persists in the volume).
 
@@ -83,10 +86,9 @@ npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. The initial page checks the actual backend and database
-connection. Use Node.js 24 LTS. Run `npm test` and `npm run build` to validate
-the frontend. See [frontend instructions](frontend/README.md) for details.
+Open http://127.0.0.1:5173 for the clearly labelled intern design preview; use the sidebar switch to view the admin design. The actual backend/database connection check remains at http://127.0.0.1:5173/connection. Preview data is fictional and non-persistent; it is not authenticated application data. Use Node.js 24 LTS. Run `npm test` and `npm run build` to validate
+the frontend. Browser tests: `npx playwright install chromium --only-shell`, then `npm run test:e2e` after the build. See [frontend instructions](frontend/README.md) for details.
 
-See [architecture notes](docs/architecture.md) and [database design](docs/database.md) for module boundaries, the ER diagram and migration workflow.
+See [authentication](docs/authentication.md), [architecture notes](docs/architecture.md) and [database design](docs/database.md) for module boundaries, the ER diagram and migration workflow.
 
 Only synthetic demonstration data will be committed. Keep secrets, real intern records, private project files and credentials out of the repository.
