@@ -3,5 +3,6 @@ from app.models.identity import Department, InternProfile, InternshipDuration, R
 
 from app.models.assessment import AssessmentSchedule
 from app.models.task import TaskAssignment, TaskHistory
+from app.models.work import Attendance, WorkPolicy, WorkSession, WorkBreak, WorkHistory
 
-__all__ = ["TaskAssignment", "TaskHistory", "AssessmentSchedule", "Department", "InternProfile", "InternshipDuration", "Role", "User"]
+__all__ = ["Attendance", "WorkPolicy", "WorkSession", "WorkBreak", "WorkHistory", "TaskAssignment", "TaskHistory", "AssessmentSchedule", "Department", "InternProfile", "InternshipDuration", "Role", "User"]

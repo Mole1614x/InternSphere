@@ -108,7 +108,7 @@ apply migrations 0003 and 0004. Create the first admin using the existing CLI;
 use the Admin → Departments / Interns pages to register an intern with a
 temporary password. Sign in as that intern and change the temporary password.
 Calendar milestones appear automatically, independently of Meriton AI.
-No actual assessment execution, attendance, or work timer is implemented yet.
+Assessment execution remains Phase 5; attendance and work tracking were subsequently implemented in Phase 4.
 
 See [Phase 2 documentation](phases/Phase-2.md) for architecture, business rules,
 API endpoints, migration details, tests and limitations.
@@ -123,4 +123,29 @@ Completed/cancelled assignments are retained; amendments are audited.
 
 See [Phase 3 documentation](phases/Phase-3.md) for schema, API, rules, diagrams,
 test evidence and Phase 4 roadmap. Run the database tests only against a
-disposable PostgreSQL database. Attendance and time tracking are not connected yet.
+disposable PostgreSQL database. Attendance and time tracking are covered by Phase 4 below.
+
+
+## Phase 4 — Attendance and productive work sessions
+
+Apply migration `0006_work_attendance` using `alembic upgrade head`. Eligible
+interns check in, pause for breaks, resume and check out. Backend records and
+integer-second calculations persist across refreshes; the Today card, Work
+Hours, Attendance and Dynamic Island share server-derived session data. Admins
+can monitor sessions, mark attendance and leave, adjust work policy and correct
+closed durations with documented reasons. Attendance is independent of the
+eight-hour working target. Read [Phase 4 documentation](phases/Phase-4.md) for
+database diagrams, APIs, date policy, verification, and limitations.
+
+## Master roadmap
+
+| Phase | Scope |
+|---|---|
+| 1 | Foundation, authentication, role workspaces and Ocean Glass |
+| 2 | Department/intern management, internship timeline and assessment calendar |
+| 3 | Daily task assignments and lifecycle |
+| 4 | Attendance, productive hours and administrative activity tracking |
+| 5 | Meriton AI assessment execution, results, rescheduling and bypass |
+| 6 | Project workspace, secure uploads, versions and administrative reviews |
+| 7 | Individual and organization analytics, reporting, persistent notifications and push |
+| 8 | Deployment, security hardening, optimization and submission documentation |

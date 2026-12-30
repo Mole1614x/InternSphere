@@ -6,6 +6,7 @@ import useIslandPresentation from '../../features/island/useIslandPresentation.j
 import { activityKey } from '../../features/island/presentation.js';
 import { percentage } from '../../features/workspace/progress.js';
 import ProgressBar from './ProgressBar.jsx';
+import WorkTimer, {WorkCompactTime} from './WorkTimer.jsx';
 import LiveClock from './LiveClock.jsx';
 
 const icons = { overview: UsersRound, internship: CalendarDays, notice: AlertTriangle,
@@ -34,7 +35,7 @@ function ActivityList({ items, base, close, dismiss }) {
 }
 
 function AdminDetails({ base, close, startSample }) {
-  const { admin, preview, scope, role, activities, publish, dismiss, cancel } = useIslandActivities();
+  const { admin, work, preview, scope, role, activities, publish, dismiss, cancel } = useIslandActivities();
   const snapshot = admin.snapshot;
   const alerts = activities.filter((a) => a.id !== 'overview');
   function demonstrate() {
@@ -59,6 +60,10 @@ function AdminDetails({ base, close, startSample }) {
       {preview ? 'Design preview · Sample data' : snapshot ? `${admin.status === 'stale' ? 'Last known snapshot' : 'Updated'} ${formatUpdated(snapshot.as_of)}` : 'No account snapshot yet'}
       {!preview && <button type="button" onClick={admin.invalidate} className="island-inline-action">Refresh</button>}
     </div>
+    {work.snapshot&&<section className="island-section" aria-label="Current work activity">
+      <div className="island-section-title"><h3>Work activity</h3><Link to={base+'/work-hours'} onClick={close}>Monitor <ChevronRight size={13}/></Link></div>
+      <p className="island-muted">{work.snapshot.active} working · {work.snapshot.on_break} on break · {work.snapshot.attention} need review</p>
+    </section>}
     <section className="island-section" aria-label="Departments">
       <div className="island-section-title"><h3>Departments</h3><Link to={base + '/departments'} onClick={close}>View all <ChevronRight size={13} /></Link></div>
       {snapshot?.departments.length ? <div className="island-department-list">{snapshot.departments.map((d) =>
@@ -106,10 +111,7 @@ function InternDetails({ data, base, close, startSample }) {
       </div>
       <div className="progress-label"><span>Internship progress</span><strong>{Math.round(progress.progress)}%</strong></div>
       <ProgressBar value={progress.progress} label="Overall internship progress" />
-      {data.work && preview && <div className="island-section">
-        <div className="progress-label"><span>Working hours (sample)</span><strong>{data.work.hours} / {data.work.target} h</strong></div>
-        <ProgressBar value={percentage(data.work.hours, data.work.target)} label="Sample productive hours" />
-      </div>}
+      <section className="island-section" aria-label="Working session"><WorkTimer base={base} compact/></section>
       {data.next && <div className="island-next">
         <span>Next assessment</span>
         <Link to={base + '/assessments'} onClick={close}>{data.next.title}</Link>
@@ -191,7 +193,7 @@ export default function DynamicIsland({ data, base }) {
         onClick={toggle}>
         <span className="island-head-content" ref={content}>
           <span className="island-icon-slot" key={activityKey(primary)}><ActivityIcon activity={primary} /></span>
-          <span className="island-activity-text" key={primary.id + primary.compact}>{primary.compact}</span>
+          <span className="island-activity-text" key={primary.id + primary.compact}>{primary.id==='work-current'?<WorkCompactTime/>:primary.compact}</span>
           <span className="island-clock-divider" aria-hidden="true" />
           <LiveClock compact />
         </span>

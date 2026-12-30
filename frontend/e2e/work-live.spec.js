@@ -1,0 +1,67 @@
+import {expect,test} from '@playwright/test';
+test.skip(process.env.RUN_AUTH_E2E!=='1','Requires live FastAPI and disposable PostgreSQL.');
+test.use({trace:'off',actionTimeout:15000});
+test.describe.configure({timeout:120000,retries:0});
+async function login(page,email,password){
+  await page.goto('/');
+  await page.getByLabel('Email address').fill(email);
+  await page.getByLabel('Password',{exact:true}).fill(password);
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+}
+test('real session restores after refresh and across tabs, admin reviews audited records',async({page,browser})=>{
+  await login(page,'browser-admin@example.com',process.env.AUTH_E2E_ADMIN_PASSWORD);
+  await expect(page).toHaveURL(/\/admin$/);
+  await page.getByRole('navigation').getByRole('link',{name:'Work Hours',exact:true}).click();
+  await page.getByRole('button',{name:'Configure',exact:true}).click();
+  for(const day of ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'])await page.getByLabel(day,{exact:true}).check();
+  await page.locator('main').getByLabel('Reason',{exact:true}).fill('Disposable browser test schedule');
+  await page.getByRole('button',{name:'Save policy'}).click();
+  await expect(page.locator('main').getByText('Work policy updated',{exact:true})).toBeVisible();
+  const context=await browser.newContext({baseURL:'http://127.0.0.1:4173'});
+  try{
+    const intern=await context.newPage();
+    await login(intern,'browser-intern@example.com',process.env.AUTH_E2E_NEW_PASSWORD);
+    await expect(intern).toHaveURL(/\/intern$/);
+    const main=intern.locator('main');
+    await expect(main.getByRole('button',{name:'Check in',exact:true})).toBeEnabled();
+    await main.getByRole('button',{name:'Check in',exact:true}).click();
+    await expect(main.getByRole('button',{name:'Take break'})).toBeVisible();
+    await intern.reload();
+    await expect(main.getByRole('button',{name:'Take break'})).toBeVisible();
+    const tab=await context.newPage();await tab.goto('/intern/work-hours');
+    await expect(tab.locator('main').getByRole('button',{name:'Take break'})).toBeVisible();
+    await tab.locator('main').getByRole('button',{name:'Take break'}).click();
+    await expect(tab.locator('main').getByRole('button',{name:'Resume work'})).toBeVisible();
+    await intern.bringToFront();
+    await expect(main.getByRole('button',{name:'Resume work'})).toBeVisible();
+    const timer=main.locator('.work-timer-value'),frozen=await timer.textContent();
+    await intern.waitForTimeout(1500);
+    await expect(timer).toHaveText(frozen);
+    await main.getByRole('button',{name:'Resume work'}).click();
+    await expect(main.getByRole('button',{name:'Take break'})).toBeVisible();
+    await context.setOffline(true);
+    await expect(main.getByRole('button',{name:'Take break'})).toBeDisabled();
+    await context.setOffline(false);
+    await expect(main.getByRole('button',{name:'Take break'})).toBeEnabled();
+    intern.once('dialog',d=>d.accept());
+    await main.getByRole('button',{name:'Check out'}).click();
+    await expect(main.getByRole('button',{name:'Check in',exact:true})).toBeVisible();
+    await intern.getByRole('navigation').getByRole('link',{name:'Attendance',exact:true}).click();
+    await expect(intern.getByLabel('Monthly attendance calendar')).toBeVisible();
+    await expect(intern.getByRole('button',{name:/\d{4}-\d{2}-\d{2} Present/})).toBeVisible();
+    await page.bringToFront();
+    await page.locator('main').getByLabel('Search intern').fill('Browser Intern');
+    const row=page.locator('.work-table tbody tr').filter({hasText:'Browser Intern'});
+    await expect(row).toContainText('Checked out');
+    await row.getByRole('button',{name:'Details',exact:true}).click();
+    await expect(page.locator('.work-audit')).toContainText('take break');
+    await page.getByRole('button',{name:'Correct hours',exact:true}).click();
+    await page.getByLabel('Productive seconds').fill('120');
+    await page.getByLabel('Break seconds').fill('15');
+    await page.getByLabel('Reason',{exact:true}).fill('Audited browser test correction');
+    page.once('dialog',d=>d.accept());
+    await page.getByRole('button',{name:'Save hours correction'}).click();
+    await expect(page.getByText('Hours corrected',{exact:true})).toBeVisible();
+    await expect(page.locator('.work-audit')).toContainText('Audited browser test correction');
+  }finally{await context.close();}
+});

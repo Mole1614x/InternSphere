@@ -1,6 +1,7 @@
 /* Explicit design-preview-only, ephemeral fixture adapter. No real backend,
    authentication, persistence or credentials. Never used in production routes. */
 import { adminPreview } from './previewData.js';
+import { previewWorkRequest } from './previewWork.js';
 import { previewTaskRequest } from './previewTasks.js';
 const enabled=import.meta.env.DEV || import.meta.env.MODE==='design-preview';
 const listeners=new Set();
@@ -61,6 +62,7 @@ export async function previewRequest(path,options={}){
   if(!enabled)throw Error('Sample data disabled.');
   const url=new URL(path,'https://preview.invalid'),p=url.searchParams,route=url.pathname,method=options.method||'GET';
   if (/^\/api\/v1\/(admin|intern)\/tasks(?:\/|$)/.test(url.pathname)) return previewTaskRequest(path,options,previewRequest);
+  if (/^\/api\/v1\/(admin|intern)\/(work|attendance)(?:\/|$)/.test(route)) return previewWorkRequest(path,options,previewRequest);
   const input=options.body?JSON.parse(options.body):{};
   // Passwords are deliberately discarded, never saved in the fixture.
   delete input.password;delete input.new_password;

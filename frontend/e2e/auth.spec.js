@@ -34,6 +34,18 @@ async function mockAuth(page, role, first = false, control = {}) {
         departments: [{ id: 1, code: 'ai', name: 'Artificial Intelligence', is_active: true, total_interns: 7, active_interns: active }],
         as_of: '2026-12-29T12:00:00Z' });
     }
+    // Work APIs now exist in Phase 4; isolate the authentication/account snapshot
+    // tests with the real response contract rather than expecting a placeholder.
+    if (path.endsWith('/intern/work/current')) return respond(200, {
+      server_time:'2026-12-29T12:00:00Z',organization_date:'2026-12-29',timezone:'Asia/Kolkata',
+      status:'not_checked_in',attendance_status:'unmarked',can_check_in:true,requires_attention:false,
+      productive_seconds:0,break_seconds:0,target_seconds:28800,remaining_seconds:28800,
+      completion_percentage:0,target_met:false,session:null,sessions:[],events:[]
+    });
+    if (path.endsWith('/admin/work/summary')) return respond(200, {
+      server_time:'2026-12-29T12:00:00Z',organization_date:'2026-12-29',
+      eligible:5,active:0,on_break:0,not_checked_in:5,checked_out:0,attention:0,targets_met:0,productive_seconds:0,attendance:{absent:0},events:[]
+    });
     if (path.endsWith('/admin/departments/1')) return respond(200,{id:1,name:'Artificial Intelligence',code:'ai',is_active:true,
       total_interns:7,active_interns:control.active??5,description:null});
     return respond(404, {});
@@ -84,7 +96,7 @@ test('intern first login is enforced and dashboard uses real identity fields', a
   await expect(page).toHaveURL(/\/intern$/);
   await expect(page.getByRole('heading', { name: 'Test Intern!' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Internship Day: 21 / 60' })).toBeVisible();
-  await expect(page.getByText('Work tracking is not connected yet.')).toBeVisible();
+  await expect(page.locator('main').getByRole('button',{name:'Check in',exact:true})).toBeEnabled();
   await page.goto('/admin');
   await expect(page).toHaveURL(/\/intern$/);
   await page.getByRole('link', { name: 'Profile', exact: true }).click();

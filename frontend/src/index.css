@@ -615,3 +615,58 @@ button.dynamic-island:active { transform: scale(.985); }
 .today-task-button:disabled { opacity:.7; cursor:default; }
 @media(max-width:560px) { .task-row {padding:14px;} .task-overview {padding:16px;} .task-overview-counts {grid-template-columns:repeat(3,minmax(0,1fr));} .task-row-copy {flex-basis:100%;} }
 .today-period { display:inline-block; color:var(--ocean-muted); font-size:11px; margin-left:5px; }
+
+/* Phase 4: additive Ocean Glass work controls and detailed record pages. */
+.work-number {font-variant-numeric:tabular-nums; font-feature-settings:"tnum"; white-space:nowrap;}
+.work-timer {min-width:0; display:grid; gap:9px;}
+.work-timer-value {font-size:clamp(25px,3vw,38px); font-weight:750; letter-spacing:-.045em; line-height:1.15; white-space:nowrap;}
+.work-timer-value small {font-size:13px; letter-spacing:normal; color:var(--ocean-muted); font-weight:600;}
+.work-timer-compact .work-timer-value {font-size:25px;}
+.work-state {border-radius:999px; padding:4px 8px; font-size:11px; background:var(--ocean-surface); border:1px solid var(--ocean-border); white-space:nowrap;}
+.work-state.state-active {color:#086b66;background:rgba(63,194,169,.19);}
+.work-state.state-on_break {color:#8a510b;background:rgba(255,176,76,.18);}
+.ocean-shell[data-theme="dark"] .work-state.state-active {color:#9ae8cb;}
+.ocean-shell[data-theme="dark"] .work-state.state-on_break {color:#ffda99;}
+.work-controls {display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding-top:4px;}
+.work-controls .ocean-button,.work-controls .outline-button {min-height:36px;padding:8px 13px;font-size:12px;justify-content:center;white-space:nowrap;min-width:0;}
+.work-controls button:disabled {opacity:.5;cursor:not-allowed;}
+.work-timer .workspace-status,.work-timer .management-note {font-size:12px;margin:0; overflow-wrap:anywhere;}
+.work-remaining {font-size:11px; color:var(--ocean-muted); gap:5px;font-variant-numeric:tabular-nums;}
+.work-current-card .work-timer {max-width:560px;}
+.work-summary {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,106px),1fr));gap:12px;margin:12px 0 18px;}
+.work-summary>div {padding:10px 12px;border-radius:15px;border:1px solid var(--ocean-border);background:var(--ocean-surface);min-width:0;}
+.work-summary small {display:block;color:var(--ocean-muted);font-size:12px;margin-bottom:6px;}
+.work-summary strong {font-size:18px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
+.work-session-header,.work-calendar-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.work-session-list {display:grid;gap:10px;margin:9px 0;}
+.work-session {padding:12px;border:1px solid var(--ocean-border);border-radius:14px;}
+.work-session p,.work-session li,.work-history-day p {font-size:13px;color:var(--ocean-muted);margin:7px 0;}
+.work-session ul {padding-left:18px;}
+.work-history-day {border-top:1px solid var(--ocean-border);padding:13px 0;}
+.work-history-day summary {display:flex;justify-content:space-between;gap:9px;cursor:pointer;font-size:13px;}
+.work-calendar {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center;}
+.work-calendar-weekday {font-size:12px;color:var(--ocean-muted);padding:5px 0;}
+.work-calendar-day {min-height:65px;min-width:0;padding:7px 2px;background:var(--ocean-surface);border:1px solid var(--ocean-border);border-radius:12px;color:var(--ocean-ink);}
+.work-calendar-day strong,.work-calendar-day small {display:block;}
+.work-calendar-day small {font-size:10px;overflow-wrap:anywhere;}
+.work-calendar-day[aria-pressed="true"]{outline:2px solid var(--ocean-teal);outline-offset:1px;}
+.work-calendar-day:disabled{opacity:.4;cursor:default;}
+.attendance-present{background:rgba(52,189,148,.18);}
+.attendance-absent{background:rgba(232,79,105,.16);}
+.attendance-on_leave{background:rgba(128,143,232,.20);}
+.attendance-non_working,.attendance-future,.attendance-unmarked{background:rgba(120,146,164,.10);}
+.work-calendar-legend {display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;}
+.work-calendar-legend span {font-size:11px;border:1px solid var(--ocean-border);padding:5px 8px;border-radius:8px;}
+.work-calendar-detail {padding:12px;border:1px solid var(--ocean-border);border-radius:14px;}
+.work-table {width:100%;min-width:720px;border-collapse:collapse;text-align:left;font-size:13px;}
+.work-table th,.work-table td{padding:11px 8px;border-bottom:1px solid var(--ocean-border);vertical-align:top;}
+.work-table small {display:block;color:var(--ocean-muted);font-size:11px;margin-top:4px;}
+.work-audit {padding:0;list-style:none;display:grid;gap:10px;}
+.work-audit li{padding:10px 12px;border:1px solid var(--ocean-border);border-radius:13px;overflow-wrap:anywhere;}
+.work-audit li span,.work-audit li small{display:block;color:var(--ocean-muted);font-size:12px;}
+.work-weekdays {display:flex;flex-wrap:wrap;gap:9px;border:1px solid var(--ocean-border);border-radius:12px;padding:10px;min-width:0;}
+.work-weekdays label,.management-filters .work-check-label{flex-direction:row;align-items:center;gap:5px;}
+.work-weekdays input,.work-check-label input {width:auto;}
+@media(max-width:580px){.work-calendar{gap:3px}.work-calendar-day{min-height:48px;border-radius:9px}.work-calendar-day small{font-size:9px}.work-timer-value{font-size:28px}.work-timer-value small{font-size:11px}.work-summary strong{font-size:16px}}
+.management-fields .work-weekdays input,.management-filters .work-check-label input {width:auto; padding:0;}
+.work-timer-compact .work-remaining {font-size:11px;}

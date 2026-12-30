@@ -7,6 +7,7 @@ export const internNav = [
   { title: 'Dashboard', path: '', icon: LayoutDashboard },
   { title: 'My Tasks', path: 'tasks', icon: ListTodo },
   { title: 'Work Hours', path: 'work-hours', icon: Clock3 },
+  { title: 'Attendance', path: 'attendance', icon: CalendarCheck },
   { title: 'Assessments', path: 'assessments', icon: Layers3 },
   { title: 'Projects', path: 'projects', icon: FolderClosed },
   { title: 'Profile', path: 'profile', icon: UserRound },
