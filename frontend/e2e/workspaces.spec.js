@@ -231,7 +231,7 @@ test('admin activity overview has real-shaped sample counts, scoped departments 
   await expect(initial).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
-  await expect(page.locator('.island-satellite:visible')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'More activity: Assignment progress' })).toBeVisible();
 });
 
 test('appearance is opt-in, reversible and preserved across refresh', async ({ page }) => {

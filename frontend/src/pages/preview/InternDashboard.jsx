@@ -46,7 +46,7 @@ export default function InternDashboard() {
                     disabled={actions.busy||tasks.status!=='ready'||!['not_started','in_progress'].includes(task.status)}
                     onClick={()=>actions.perform('/api/v1/intern/tasks/'+task.id+'/status','PATCH',{version:task.version,status:'completed'},'Task completed')}>
                     {task.status==='completed'?<Check size={16}/>:<Square size={21} strokeWidth={1.6}/>}</button>
-                  <span>{task.title}</span><span className="sr-only">{task.status.replaceAll('_',' ')}</span>
+                  <span>{task.title} <small className="today-period">{task.period==='morning'?'Morning':'Evening'}</small></span><span className="sr-only">{task.status.replaceAll('_',' ')}</span>
                 </li>)}
               </ul>
               {tasks.status==='loading'&&<p className="workspace-status">Loading assignments…</p>}

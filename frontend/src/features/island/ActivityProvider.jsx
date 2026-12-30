@@ -130,6 +130,7 @@ export default function ActivityProvider({ role, scope, preview, data, children 
       title:dueCount+' assessments due today',tone:'amber',route:'assessments',expiresAt:Date.now()+15000,dismissible:true});
   },[dueCount,reminderDay,publish,scope,role]);
   const seenTaskEvents = useRef(null);
+  const priorDaily = useRef(null);
   useEffect(() => {
     if (tasks.status !== 'ready' || !tasks.snapshot) return;
     const {events: history, summary, today_summary, organization_date} = tasks.snapshot;
@@ -140,7 +141,12 @@ export default function ActivityProvider({ role, scope, preview, data, children 
       seenTaskEvents.current = new Set([...remembered, ...history.map(e => 'event:'+e.id)]);
     }
     const seen = seenTaskEvents.current;
-    const actor = Number(scope.split(':')[1]);
+    const dailyDone=today_summary.total>today_summary.cancelled&&today_summary.completed===today_summary.total-today_summary.cancelled;
+    if(role==='intern'&&dailyDone&&priorDaily.current?.date===organization_date&&!priorDaily.current.done){
+      publish({scope,role,id:'all-tasks:'+organization_date,source:'tasks',title:'All daily tasks completed',type:'success',priority:2,tone:'green',route:'tasks',expiresAt:Date.now()+8000,dismissible:true});
+    }
+    priorDaily.current={date:organization_date,done:dailyDone};
+    const actor = preview ? (role==='admin'?0:1) : Number(scope.split(':')[1]);
     const fresh = history.filter(e => !seen.has('event:'+e.id));
     for (const e of history) seen.add('event:'+e.id);
     // Consolidate a batch of unseen events; compact labels never include private remarks.

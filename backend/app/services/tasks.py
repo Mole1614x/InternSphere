@@ -36,7 +36,7 @@ def public(task, today):
         overdue=task.status in OPEN and task.due_date < today))
 
 def get_task(db, task_id, owner=None, *, lock=False):
-    stmt = task_query().where(Task.id == task_id)
+    stmt = task_query().where(Task.id == task_id).execution_options(populate_existing=True)
     if owner is not None:
         stmt = stmt.where(Task.intern_user_id == owner)
     if lock:

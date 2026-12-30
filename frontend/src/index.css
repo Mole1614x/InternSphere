@@ -614,3 +614,4 @@ button.dynamic-island:active { transform: scale(.985); }
 .today-task-button { background:none; border:0; padding:0; display:inline-flex; color:inherit; cursor:pointer; }
 .today-task-button:disabled { opacity:.7; cursor:default; }
 @media(max-width:560px) { .task-row {padding:14px;} .task-overview {padding:16px;} .task-overview-counts {grid-template-columns:repeat(3,minmax(0,1fr));} .task-row-copy {flex-basis:100%;} }
+.today-period { display:inline-block; color:var(--ocean-muted); font-size:11px; margin-left:5px; }
