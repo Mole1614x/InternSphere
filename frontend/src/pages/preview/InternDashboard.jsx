@@ -6,7 +6,7 @@ import WorkspaceDate from '../../components/ocean/WorkspaceDate.jsx';
 import { useIslandActivities } from '../../features/island/ActivityProvider.jsx';
 import { useTaskActions } from '../management/taskActions.jsx';
 import { Notice } from '../management/shared.jsx';
-import { percentage } from '../../features/workspace/progress.js';
+import WorkTimer, {WorkStats} from '../../components/ocean/WorkTimer.jsx';
 
 function greeting() {
   const hour = new Date().getHours();
@@ -19,7 +19,7 @@ export default function InternDashboard() {
   const actions=useTaskActions();
   const todayTasks=tasks.snapshot?.today_tasks||[];
   const counts=tasks.snapshot?.today_summary;
-  const progress = data.work ? percentage(data.work.hours, data.work.target) : null;
+
   return (
     <>
       <header className="workspace-hero">
@@ -38,15 +38,14 @@ export default function InternDashboard() {
           </div>
           <div className="today-content">
             <GlassCard as="div" className="today-focus">
-              <div className="progress-label"><Link to={`${base}/work-hours`}>Working hours</Link><span><strong>{data.work?.hours ?? '—'}</strong> / {data.work?.target ?? 8} h</span></div>
-              {data.work ? <ProgressBar value={progress} label="Daily productive working hours" /> : <p className="workspace-status">Work tracking is not connected yet.</p>}
+              <WorkTimer base={base}/>
               <ul className="today-tasks" aria-label="Today's tasks">
                 {todayTasks.map(task => <li key={task.id} className={task.status === 'completed' ? 'task-complete' : ''}>
                   <button className="task-mark today-task-button" type="button" aria-label={task.status==='completed'?'Completed: '+task.title:'Complete '+task.title}
                     disabled={actions.busy||tasks.status!=='ready'||!['not_started','in_progress'].includes(task.status)}
                     onClick={()=>actions.perform('/api/v1/intern/tasks/'+task.id+'/status','PATCH',{version:task.version,status:'completed'},'Task completed')}>
                     {task.status==='completed'?<Check size={16}/>:<Square size={21} strokeWidth={1.6}/>}</button>
-                  <span>{task.title} <small className="today-period">{task.period==='morning'?'Morning':'Evening'}</small></span><span className="sr-only">{task.status.replaceAll('_',' ')}</span>
+                  <span>{task.title} <small className="today-period">{task.period==='morning'?'Morning':'Evening'}{task.status==='blocked'?' · Blocked':task.status==='in_progress'?' · In progress':''}</small></span><span className="sr-only">{task.status.replaceAll('_',' ')}</span>
                 </li>)}
               </ul>
               {tasks.status==='loading'&&<p className="workspace-status">Loading assignments…</p>}
@@ -59,10 +58,10 @@ export default function InternDashboard() {
             </GlassCard>
             <div className="today-stats">
               <GlassCard className="stat-tile" as="div">
-                <Clock3 aria-hidden="true" /><div><strong>{data.work?.hours ?? '—'} h</strong><span>Today's work</span></div>
+                <Clock3 aria-hidden="true" /><div><strong><WorkStats kind="hours"/></strong><span>Today's work</span></div>
               </GlassCard>
               <GlassCard className="stat-tile" as="div">
-                <ChartNoAxesColumnIncreasing aria-hidden="true" /><div><strong>{progress === null ? '—' : Math.round(progress) + '%'}</strong><span>Daily goal</span></div>
+                <ChartNoAxesColumnIncreasing aria-hidden="true" /><div><strong><WorkStats kind="percentage"/></strong><span>Daily goal</span></div>
               </GlassCard>
             </div>
           </div>
