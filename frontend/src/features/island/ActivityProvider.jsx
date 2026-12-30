@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import useWorkSnapshot from '../work/useWorkSnapshot.js';
+import {duration} from '../work/time.js';
 import useTaskSnapshot from './useTaskSnapshot.js';
 import { getPreviewSummary, subscribePreview } from '../workspace/previewOrganization.js';
 import { useAuth } from '../auth/AuthProvider.jsx';
@@ -81,6 +83,7 @@ export default function ActivityProvider({ role, scope, preview, data, children 
   const [events, setEvents] = useState([]);
   const [online, setOnline] = useState(() => navigator.onLine);
   const tasks = useTaskSnapshot(role, scope, preview);
+  const work = useWorkSnapshot(role, scope, preview);
   const remoteAdmin = useAdminSnapshot(role === 'admin' && !preview, scope);
   const previewSummary = useSyncExternalStore(subscribePreview,getPreviewSummary);
   const sample = role === "admin" && preview ? previewSummary : null;
@@ -166,6 +169,42 @@ export default function ActivityProvider({ role, scope, preview, data, children 
     }
     if(!preview){try{sessionStorage.setItem(key,JSON.stringify([...seen].slice(-200)));}catch{}}
   },[tasks.snapshot,tasks.status,scope,role,preview,publish]);
+  // Authoritative work snapshots share the existing priority queue, without a
+  // separate island timer or per-second event publication.
+  const workSeen=useRef(null), priorWork=useRef(null);
+  useEffect(()=>{
+    const snapshot=work.snapshot;
+    if(work.status!=='ready'||!snapshot)return;
+    const history=snapshot.events;
+    if(workSeen.current===null)workSeen.current=new Set(history.map(e=>e.id));
+    const fresh=history.filter(e=>!workSeen.current.has(e.id));
+    for(const e of history)workSeen.current.add(e.id);
+    const previous=priorWork.current, day=snapshot.organization_date;
+    const target=role==='intern'?snapshot.target_met:snapshot.targets_met;
+    const targetKey='intersphere-work-target:'+scope+':'+day;
+    let remembered=false;
+    try{remembered=sessionStorage.getItem(targetKey)==='1';}catch{}
+    if(role==='intern'&&target&&previous?.day===day&&!previous.target&&!remembered){
+      try{sessionStorage.setItem(targetKey,'1');}catch{}
+      publish({scope,role,id:'work-target:'+day,source:'work',type:'success',priority:2,tone:'green',title:'Daily working target achieved',description:'Your productive hours reached today’s target.',route:'work-hours',expiresAt:Date.now()+8000,dismissible:true});
+    }
+    if(role==='admin'&&previous?.day===day&&snapshot.targets_met>previous.target)
+      publish({scope,role,id:'work-targets:'+day+':'+snapshot.targets_met,source:'work',type:'success',priority:2,tone:'green',title:(snapshot.targets_met-previous.target)+' intern(s) reached their target',route:'work-hours',expiresAt:Date.now()+6500,dismissible:true});
+    if(fresh.length){
+      const newest=fresh[0];
+      const labels={check_in:'Checked in',take_break:'Break started',resume:'Work resumed',check_out:'Checked out',force_close:'Session closed by admin',attendance_correct:'Attendance corrected',hours_correct:'Work hours corrected'};
+      const exceptional=fresh.filter(e=>['force_close','attendance_correct','hours_correct'].includes(e.action));
+      const title=role==='intern'?labels[newest.action]:exceptional.length?exceptional.length+' work record update(s)':fresh.length===1?'Intern '+(labels[newest.action]||'activity updated').toLowerCase():fresh.length+' intern activity updates';
+      publish({scope,role,id:'work-event:'+newest.id,source:'work',type:exceptional.length?'notice':'success',priority:exceptional.length?1:2,tone:exceptional.length?'amber':'green',title:title||'Work session updated',route:'work-hours',description:role==='intern'&&newest.action==='check_out'?duration(snapshot.productive_seconds)+' productive today':'',expiresAt:Date.now()+6500,dismissible:true});
+    }
+    const attention=role==='admin'?snapshot.attention:snapshot.requires_attention?1:0;
+    const absent=role==='admin'?snapshot.attendance?.absent||0:0;
+    if(attention&&attention!==previous?.attention)
+      publish({scope,role,id:'work-attention:'+day+':'+attention,source:'work',type:'warning',priority:1,tone:'amber',title:role==='admin'?attention+' session(s) require closure':'Session requires closure',route:'work-hours',expiresAt:Date.now()+15000,dismissible:true});
+    if(absent&&absent!==previous?.absent)
+      publish({scope,role,id:'attendance-attention:'+day+':'+absent,source:'work',type:'warning',priority:1,tone:'amber',title:absent+' attendance record(s) marked absent',route:'attendance',expiresAt:Date.now()+10000,dismissible:true});
+    priorWork.current={day,target,attention,absent};
+  },[work.snapshot,work.status,role,scope,publish]);
   const progress = data.internship ? internshipProgress(data.internship) : null;
   const baseline = role === 'admin'
     ? { id: 'overview', type: 'overview', priority: 4,
@@ -174,7 +213,7 @@ export default function ActivityProvider({ role, scope, preview, data, children 
     : { id: 'overview', type: 'internship', priority: 4, title: progress ? `Internship Day: ${progress.currentDay} / ${progress.totalDays}` : 'Internship not configured',
       tone: 'green', progress: progress?.progress, source: 'profile' };
   const baseActivity = normalizeActivity({ ...baseline, role, scope, startedAt: 0 }, scope, role);
-  const connectivity = !online || (role === 'admin' && !preview && admin.status === 'stale')
+  const connectivity = !online || (role === 'admin' && !preview && admin.status === 'stale') || (!preview && work.status === 'stale')
     ? normalizeActivity({ id: 'connection', scope, role, type: 'connection', priority: 0, tone: 'amber',
         title: !online ? 'Connection lost' : 'Updates unavailable',
         description: !online ? 'Reconnect to refresh your workspace.' : 'Account counts may be out of date. Retry when connected.',
@@ -182,8 +221,10 @@ export default function ActivityProvider({ role, scope, preview, data, children 
   const taskCounts = tasks.status === 'ready' ? (role==='intern' ? tasks.snapshot?.today_summary : tasks.snapshot?.summary) : null;
   const taskProgress = taskCounts && taskCounts.total > taskCounts.cancelled
     ? normalizeActivity({scope,role,id:'task-progress',type:'progress',priority:4,source:'tasks',title:role==='intern'?'Today’s task progress':'Assignment progress',compact:taskCounts.completed+'/'+(taskCounts.total-taskCounts.cancelled)+' tasks',progress:taskCounts.completion_percentage,tone:'green',route:'tasks',startedAt:1},scope,role) : null;
-  const activities = orderActivities([baseActivity, ...events, ...(taskProgress?[taskProgress]:[]), ...(connectivity ? [connectivity] : [])]);
+  const working = role==='intern'&&work.status==='ready'&&['active','on_break'].includes(work.snapshot?.status)&&!work.snapshot.requires_attention
+    ? normalizeActivity({scope,role,id:'work-current',source:'work',type:'progress',priority:3,tone:work.snapshot.status==='on_break'?'amber':'green',title:work.snapshot.status==='on_break'?'On break':'Working session active',compact:work.snapshot.status==='on_break'?'On break':'Working',route:'work-hours',startedAt:0},scope,role) : null;
+  const activities = orderActivities([baseActivity, ...(working?[working]:[]), ...events, ...(taskProgress?[taskProgress]:[]), ...(connectivity ? [connectivity] : [])]);
   const value = { role, scope, preview, activities, primary: activities[0], secondary: activities[1] ?? null,
-    progress, admin, tasks, publish, dismiss, cancel, invalidate: admin.invalidate };
+    progress, admin, tasks, work, publish, dismiss, cancel, invalidate: admin.invalidate };
   return <ActivityContext.Provider value={value}>{children}</ActivityContext.Provider>;
 }
