@@ -1,6 +1,7 @@
 """Server-authoritative work intervals and attendance. All writes lock the intern."""
 from datetime import date, datetime, time, timedelta, timezone
 from hashlib import sha256
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 from calendar import monthrange
 from fastapi import HTTPException
@@ -215,8 +216,9 @@ def create_record(db, profile, day, policy, status):
 
 
 def locked_intern(db, intern_id, actor, administrative):
+    expected_version = actor.auth_version
     user = find_intern(db, intern_id, lock=True)
-    if not administrative and (user.id != actor.id or not user.is_active or user.must_change_password):
+    if not administrative and (user.id != actor.id or not user.is_active or user.must_change_password or user.auth_version != expected_version):
         raise HTTPException(403, "Intern account unavailable.")
     return user
 
@@ -289,6 +291,30 @@ def transition(db, actor, intern_id, action, payload, administrative=False):
     db.expire_all()
     return current(db, user, now)
 
+
+def close_on_deactivation(db, user, admin, now=None):
+    """Caller holds the same intern row lock as all work commands; no internal commit."""
+    from app.schemas.work import ForceClose
+    now = now or clock()
+    opened = get_open(db, user.id)
+    if opened is None:
+        return
+    last = max([opened.check_in] + [b.ended_at or b.started_at for b in opened.breaks])
+    if now < last:
+        conflict("Server clock has not caught up to the previous transition.")
+    end = min(now, opened.cutoff_at)
+    reason = "Account deactivated by administrator"
+    payload = ForceClose(session_id=opened.id, version=opened.version, request_id=uuid4(), reason=reason)
+    previous = opened.status
+    for b in opened.breaks:
+        if b.ended_at is None:
+            b.ended_at = end
+    opened.status, opened.check_out, opened.completion_reason = "checked_out", end, reason
+    opened.version += 1
+    opened.attendance.version += 1
+    audit(db, admin.id, opened.attendance, opened, "force_close", previous, "checked_out", now,
+          payload, digest("force_close", user.id, payload), reason,
+          {"effective_end": end.isoformat(), "trigger": "account_deactivation"})
 
 def audit_history(db, intern_id, day):
     rows = db.execute(select(WorkHistory, User.full_name).join(User, User.id == WorkHistory.actor_id)
@@ -407,13 +433,18 @@ def admin_summary(db, now):
     rows = rows_for(db, users, day, day, now)
     # Abandoned open sessions remain visible even if the internship ended or the account was disabled.
     opened = list(db.scalars(select(WorkSession).where(WorkSession.check_out.is_(None))))
+    opened_ids = {s.intern_user_id for s in opened}
     attention = sum(s.cutoff_at <= now for s in opened)
-    eligible_rows = [r for r in rows if r["eligible"] and r["working_day"] and r["attendance_status"] != "on_leave"]
+    eligible_rows = [r for r in rows if r["eligible"] and r["working_day"] and r["attendance_status"] not in ("on_leave", "absent")]
+    idle = [r for r in eligible_rows if r["intern_user_id"] not in opened_ids]
+    # Unique monitored population: eligible accounts plus any unresolved open session,
+    # even outside today's eligible date range. Each person is counted exactly once.
     return dict(organization_date=day, server_time=now, eligible=len(eligible_rows),
+                monitored=len({r["intern_user_id"] for r in eligible_rows} | opened_ids),
                 active=sum(s.status == "active" and s.cutoff_at > now for s in opened),
                 on_break=sum(s.status == "on_break" and s.cutoff_at > now for s in opened),
-                not_checked_in=sum(r["status"] == "not_checked_in" for r in eligible_rows),
-                checked_out=sum(r["status"] == "checked_out" for r in eligible_rows),
+                not_checked_in=sum(r["status"] == "not_checked_in" for r in idle),
+                checked_out=sum(r["status"] == "checked_out" for r in idle),
                 attention=attention, targets_met=sum(r["target_met"] for r in eligible_rows),
                 productive_seconds=sum(r["productive_seconds"] for r in rows),
                 attendance=attendance_summary(rows), events=events(db, now))

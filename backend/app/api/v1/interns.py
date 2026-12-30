@@ -150,6 +150,9 @@ def edit_intern(user_id: int, payload: InternPatch, admin: AdminUser, db: DBSess
     active = fields.get("is_active", user.is_active)
     if email != user.email or active != user.is_active:
         revoke_sessions(user)
+    if user.is_active and not active:
+        from app.services.work import close_on_deactivation
+        close_on_deactivation(db, user, admin)
     user.email, user.is_active = email, active
     commit(db)
     return serialize_user(user)
