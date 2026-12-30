@@ -23,6 +23,7 @@ def work(workspace, monkeypatch):
     # Allow tests on any weekday without changing the default production policy.
     r = c.post(ADMIN+"/policy", headers=a, json={"target_minutes":480,"working_days":list(range(7)),"reason":"Test working weekdays"})
     assert r.status_code == 200, r.text
+    policy_actor = r.json()["actor_id"]
     try:
         yield workspace, now
     finally:
@@ -31,7 +32,7 @@ def work(workspace, monkeypatch):
             db.execute(delete(WorkBreak).where(WorkBreak.session_id.in_(select(WorkSession.id).where(WorkSession.intern_user_id.in_(ids)))))
             db.execute(delete(WorkSession).where(WorkSession.intern_user_id.in_(ids)))
             db.execute(delete(Attendance).where(Attendance.intern_user_id.in_(ids)))
-            db.execute(delete(WorkPolicy).where(WorkPolicy.actor_id.is_not(None)))
+            db.execute(delete(WorkPolicy).where(WorkPolicy.actor_id == policy_actor))
             db.commit()
 
 
@@ -168,3 +169,63 @@ def test_eligibility_calendar_and_filters(work):
     cal=c.get("/api/v1/intern/attendance",headers=i,params={"month":str(upcoming)}).json()
     assert cal["summary"]["absent"]==0
     assert c.get(ADMIN+"/records",headers=a,params={"start":str(today-timedelta(days=40))}).status_code==422
+
+
+def test_admin_mark_present_and_absent_are_distinct_from_targets(work):
+    (c,a,i,o,ids,deps,today),now=work
+    before=c.get(INTERN+"/current",headers=i).json()
+    assert before["attendance_status"]=="unmarked"
+    assert not before["final"]
+    payload={"request_id":str(uuid4()),"intern_user_id":ids[0],"attendance_date":str(today),"version":0,"status":"absent","reason":"Administrator verified absence"}
+    absent=successful(c.put("/api/v1/admin/attendance",headers=a,json=payload))
+    assert absent["attendance_status"]=="absent" and not absent["target_met"]
+    assert post(c,i,"check-in").status_code==409
+    present=successful(c.put("/api/v1/admin/attendance",headers=a,json={**payload,"request_id":str(uuid4()),"version":absent["version"],"status":"present","reason":"Corrected attendance register"}))
+    assert present["attendance_status"]=="present" and present["productive_seconds"]==0 and not present["target_met"]
+    assert c.get(ADMIN+"/records",headers=a,params={"attendance_status":"present","department_id":deps[0],"q":"Task Intern 0"}).json()["total"]==1
+    assert c.get(ADMIN+"/records",headers=a,params={"attendance_status":"present","department_id":deps[1],"q":"Task Intern 0"}).json()["total"]==0
+    now[0]+=timedelta(days=1)
+    assert c.get(INTERN+"/current",headers=i).json()["attendance_status"]=="unmarked"
+
+
+def test_disabled_and_not_started_internships(work):
+    (c,a,i,o,ids,deps,today),now=work
+    from app.models import User
+    with get_session_factory()() as db:
+        user=db.get(User,ids[0]);user.is_active=False;db.commit()
+    assert post(c,i,"check-in").status_code==401
+    now[0]-=timedelta(days=20)
+    assert post(c,o,"check-in").status_code==409
+
+
+def test_break_rollover_abandoned_and_history(work):
+    (c,a,i,o,ids,deps,today),now=work
+    now[0]=datetime.combine(today,time(23),svc.zone()).astimezone(timezone.utc)
+    state=successful(post(c,i,"check-in"))
+    now[0]+=timedelta(minutes=40)
+    state=successful(post(c,i,"take-break",state))
+    now[0]+=timedelta(minutes=50)
+    assert post(c,i,"resume",state).status_code==409
+    successful(post(c,i,"check-out",state))
+    row=c.get(ADMIN+f"/records/{ids[0]}/{today}",headers=a).json()
+    assert row["productive_seconds"]==2400 and row["break_seconds"]==1200
+    assert row["final"]
+    assert row["history"][0]["changes"]["effective_end"]
+
+
+def test_db_partial_unique_constraints(work):
+    (c,a,i,o,ids,deps,today),now=work
+    from sqlalchemy.exc import IntegrityError
+    state=successful(post(c,i,"check-in"))
+    with get_session_factory()() as db:
+        r=db.get(Attendance,state["id"])
+        db.add(WorkSession(attendance_id=r.id,intern_user_id=ids[0],status="active",check_in=now[0],
+                           cutoff_at=svc.cutoff(today,r.timezone),version=1))
+        with pytest.raises(IntegrityError):db.commit()
+        db.rollback()
+    state=successful(post(c,i,"take-break",state))
+    with get_session_factory()() as db:
+        db.add(WorkBreak(session_id=state["session"]["id"],started_at=now[0]))
+        with pytest.raises(IntegrityError):db.commit()
+        db.rollback()
+    assert c.get(INTERN+"/current",headers=i).json()["status"]=="on_break"

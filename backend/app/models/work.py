@@ -2,7 +2,7 @@
 from datetime import date, datetime
 from uuid import UUID
 from sqlalchemy import (
-    Boolean, CheckConstraint, Date, DateTime, ForeignKey, ForeignKeyConstraint,
+    CheckConstraint, Date, DateTime, ForeignKey, ForeignKeyConstraint,
     Identity, Index, Integer, String, Text, UniqueConstraint, func, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
@@ -36,7 +36,7 @@ class Attendance(TimestampMixin, Base):
         CheckConstraint("status IN ('present','absent','on_leave','non_working')", name="valid_status"),
         CheckConstraint("target_seconds BETWEEN 0 AND 86400", name="valid_target"),
         CheckConstraint("(corrected_productive_seconds IS NULL AND corrected_break_seconds IS NULL) OR "
-                        "(corrected_productive_seconds >= 0 AND corrected_break_seconds >= 0 AND "
+                        "(corrected_productive_seconds IS NOT NULL AND corrected_break_seconds IS NOT NULL AND corrected_productive_seconds >= 0 AND corrected_break_seconds >= 0 AND "
                         "corrected_productive_seconds + corrected_break_seconds <= 90000)", name="valid_correction"),
         CheckConstraint("version > 0", name="positive_version"),
         Index("ix_attendance_date_intern", "attendance_date", "intern_user_id"),

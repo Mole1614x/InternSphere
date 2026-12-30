@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload, joinedload
 from app.api.v1.interns import find_intern
 from app.core.config import get_settings
-from app.models import Attendance, WorkPolicy, WorkSession, WorkBreak, WorkHistory, User, InternProfile, Department
+from app.models import Attendance, WorkPolicy, WorkSession, WorkBreak, WorkHistory, User, InternProfile
 
 UTC = timezone.utc
 OPEN = ("active", "on_break")
@@ -67,7 +67,7 @@ def working_day(policy, day):
 def policy_public(policy):
     return dict(id=policy.id, effective_date=policy.effective_date, target_minutes=policy.target_minutes,
                 working_days=[i for i in range(7) if policy.weekday_mask & (1 << i)],
-                timezone=get_settings().organization_timezone, reason=policy.reason,
+                timezone=get_settings().organization_timezone, reason=policy.reason, actor_id=policy.actor_id,
                 created_at=policy.created_at)
 
 
@@ -118,7 +118,7 @@ def daily(record, profile, day, policy, now, active=True, detail=False):
     in_period = eligible(profile, day)
     result = dict(
         id=record.id if record else None, version=record.version if record else 0,
-        attendance_date=day, attendance_status=status, working_day=is_working if not record else target > 0,
+        attendance_date=day, timezone=record.timezone if record else get_settings().organization_timezone, attendance_status=status, working_day=is_working if not record else target > 0,
         eligible=in_period and active and day <= today, final=day < today and not opened,
         target_seconds=target, productive_seconds=productive, break_seconds=breaks,
         raw_productive_seconds=raw_productive, raw_break_seconds=raw_breaks,

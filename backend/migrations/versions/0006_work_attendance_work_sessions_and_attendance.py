@@ -50,7 +50,7 @@ def upgrade() -> None:
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.CheckConstraint("status IN ('present','absent','on_leave','non_working')", name=op.f('ck_attendance_valid_status')),
-    sa.CheckConstraint('(corrected_productive_seconds IS NULL AND corrected_break_seconds IS NULL) OR (corrected_productive_seconds >= 0 AND corrected_break_seconds >= 0 AND corrected_productive_seconds + corrected_break_seconds <= 90000)', name=op.f('ck_attendance_valid_correction')),
+    sa.CheckConstraint('(corrected_productive_seconds IS NULL AND corrected_break_seconds IS NULL) OR (corrected_productive_seconds IS NOT NULL AND corrected_break_seconds IS NOT NULL AND corrected_productive_seconds >= 0 AND corrected_break_seconds >= 0 AND corrected_productive_seconds + corrected_break_seconds <= 90000)', name=op.f('ck_attendance_valid_correction')),
     sa.CheckConstraint('target_seconds BETWEEN 0 AND 86400', name=op.f('ck_attendance_valid_target')),
     sa.CheckConstraint('version > 0', name=op.f('ck_attendance_positive_version')),
     sa.ForeignKeyConstraint(['corrected_by_id'], ['users.id'], name=op.f('fk_attendance_corrected_by_id_users'), ondelete='RESTRICT'),
