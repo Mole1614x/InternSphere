@@ -18,6 +18,7 @@ export function peekDuration(activity) {
   if (activity.priority === 0) return 6500;
   if (activity.priority === 1) return 4500;
   if (activity.type === 'success' && activity.priority <= 2) return 3000;
+  if (activity.source === 'tasks' && activity.type === 'notice' && activity.priority === 3) return 2500;
   return 0;
 }
 

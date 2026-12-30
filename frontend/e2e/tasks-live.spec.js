@@ -1,0 +1,85 @@
+import { expect, test } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+test.skip(process.env.RUN_AUTH_E2E!=='1','Requires live FastAPI and disposable PostgreSQL.');
+test.use({trace:'off',actionTimeout:15000});
+test.describe.configure({timeout:120000,retries:0});
+async function login(page,email,password){
+  await page.goto('/');
+  await page.getByLabel('Email address').fill(email);
+  await page.getByLabel('Password',{exact:true}).fill(password);
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+}
+test('real assignment, blocker, resume, completion, audit, dashboard and cancellation',async({page,browser})=>{
+  const suffix=randomUUID().slice(0,8),morning='Morning review '+suffix,evening='Evening summary '+suffix;
+  await login(page,'browser-admin@example.com',process.env.AUTH_E2E_ADMIN_PASSWORD);
+  await expect(page).toHaveURL(/\/admin$/);
+  await page.getByRole('navigation').getByRole('link',{name:'Tasks',exact:true}).click();
+  const assign=async(title,period)=>{
+    await page.getByRole('button',{name:'Assign Task',exact:true}).click();
+    const form=page.locator('.management-form');
+    await expect(form.getByRole('button',{name:'Assign task'})).toBeDisabled();
+    await form.getByLabel('Task title').fill(title);
+    await form.getByLabel('Description').fill('Synthetic browser assignment');
+    await form.getByLabel('Department',{exact:true}).selectOption({label:'Artificial Intelligence'});
+    await form.getByLabel('Intern',{exact:true}).selectOption({label:'Browser Intern'});
+    await form.getByLabel('Period',{exact:true}).selectOption(period);
+    await form.getByRole('button',{name:'Assign task'}).click();
+    await expect(page.locator('main .management-notice').filter({hasText:'Task assigned'})).toBeVisible();
+    await expect(form).toHaveCount(0);
+  };
+  await assign(morning,'morning');await assign(evening,'evening');
+  await page.getByLabel('Search tasks').fill(suffix);
+  await expect(page.locator('.task-row')).toHaveCount(2);
+  await page.reload();
+  await page.getByLabel('Search tasks').fill(suffix);
+  await expect(page.locator('.task-row')).toHaveCount(2);
+  const ctx=await browser.newContext({baseURL:'http://127.0.0.1:4173'});
+  try{
+    const intern=await ctx.newPage();
+    await login(intern,'browser-intern@example.com',process.env.AUTH_E2E_NEW_PASSWORD);
+    await expect(intern).toHaveURL(/\/intern$/);
+    await expect(intern.locator('.today-tasks')).toContainText(morning);
+    await intern.getByRole('link',{name:'View tasks'}).click();
+    const row=intern.locator('.task-row').filter({hasText:morning});
+    await expect(row).toBeVisible();
+    const detail=async()=>{await expect(row).toBeVisible();const button=row.locator('.task-detail-toggle');if(await button.getAttribute('aria-expanded')==='false')await button.click();await expect(row.locator('.task-detail')).toBeVisible();};
+    await detail();await row.getByRole('button',{name:'Start task'}).click();
+    await expect(row.locator('.task-row-chips')).toContainText('In Progress');
+    await detail();await row.getByRole('button',{name:'Update progress'}).click();
+    await row.getByLabel('Update status').selectOption('blocked');
+    await row.getByLabel('Blocker explanation').fill('Waiting on synthetic dataset access');
+    await row.getByRole('button',{name:'Save progress'}).click();
+    await expect(row.locator('.task-row-chips')).toContainText('Blocked');
+    // Reconnection reconciles the running admin snapshot without a full reload.
+    await page.bringToFront();
+    await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+    const review=page.locator('.task-row').filter({hasText:morning});
+    await expect(review.locator('.task-row-chips')).toContainText('Blocked');
+    await review.getByRole('button',{name:'Details',exact:true}).click();
+    await expect(review).toContainText('Waiting on synthetic dataset access');
+    await page.locator('.dynamic-island').click();
+    await expect(page.getByRole('region',{name:'Organization activity'})).toContainText('task(s) blocked');
+    await page.keyboard.press('Escape');
+    await intern.bringToFront();
+    await detail();await row.getByRole('button',{name:'Resume task'}).click();
+    await expect(row.locator('.task-row-chips')).toContainText('In Progress');
+    await detail();await row.getByRole('button',{name:'Update progress'}).click();
+    await row.getByLabel('Update status').selectOption('completed');
+    await row.getByLabel('Completion remarks').fill('Validated output');
+    await row.getByRole('button',{name:'Save progress'}).click();
+    await expect(row.locator('.task-row-chips')).toContainText('Completed');
+    await detail();await expect(row).toContainText('Validated output');
+    await expect(row.locator('.task-history')).toContainText('Waiting on synthetic dataset access');
+    await intern.getByRole('navigation').getByRole('link',{name:'Dashboard',exact:true}).click();
+    await expect(intern.getByRole('button',{name:'Completed: '+morning})).toBeDisabled();
+    await intern.reload();await expect(intern.getByRole('button',{name:'Completed: '+morning})).toBeDisabled();
+    await page.reload();await page.getByLabel('Search tasks').fill(suffix);
+    const cancel=page.locator('.task-row').filter({hasText:evening});
+    await cancel.getByRole('button',{name:'Details',exact:true}).click();
+    await cancel.getByRole('button',{name:'Cancel assignment'}).click();
+    await cancel.getByLabel('Cancellation reason').fill('Synthetic work no longer needed');
+    page.once('dialog',d=>d.accept());
+    await cancel.getByRole('button',{name:'Confirm cancellation'}).click();
+    await expect(cancel.locator('.task-row-chips')).toContainText('Cancelled');
+  }finally{await ctx.close();}
+});

@@ -41,3 +41,12 @@ then apply the migration. `python -m alembic check` detects model/schema drift.
 
 Destructive downgrade commands are for disposable development databases or
 carefully planned rollbacks with backups, never routine production setup.
+
+## Daily task schema (migration 0005)
+
+Assignments reference the intern profile's unique user_id, administrator user
+and historical department. Each task has scheduled and due dates, priority,
+period, state, remarks, server completion timestamp and optimistic version.
+Task history references the assignment, actor and historical owner and records
+status/field changes. All mutations and history writes share one transaction.
+See [Phase 3 schema and ER diagram](../phases/Phase-3.md).
