@@ -94,7 +94,7 @@ export default function AdminWork({attendance=false}){
   return <section className="management-page">
     <Heading base={base} title={attendance?'Attendance management':'Work hours & activity'} subtitle={attendance?'Date-wise records, approved leave and audited corrections.':'Monitor working sessions and review exceptions.'}/>
     {!attendance&&snapshot&&<GlassCard className="management-form"><div className="work-summary">
-      {[['Eligible',snapshot.eligible],['Active',snapshot.active],['On break',snapshot.on_break],['Not checked in',snapshot.not_checked_in],['Checked out',snapshot.checked_out],['Targets met',snapshot.targets_met],['Needs review',snapshot.attention]].map(([label,value])=><div key={label}><small>{label}</small><strong><RedNumber value={value}/></strong></div>)}
+      {[['Monitored',snapshot.monitored??snapshot.eligible],['Eligible',snapshot.eligible],['Active',snapshot.active],['On break',snapshot.on_break],['Not checked in',snapshot.not_checked_in],['Checked out',snapshot.checked_out],['Targets met',snapshot.targets_met],['Needs review',snapshot.attention]].map(([label,value])=><div key={label}><small>{label}</small><strong><RedNumber value={value}/></strong></div>)}
     </div>{snapshot.attention>0&&<button className="text-link" onClick={()=>{setAttention(true);setPage(1);}}>Review abandoned sessions</button>}</GlassCard>}
     {!attendance&&<Policy version={revision} onChange={()=>setRevision(r=>r+1)} perform={perform} busy={busy}/>}
     <GlassCard className="management-form"><h2>{attendance?'Monthly attendance':'Activity records'}</h2>

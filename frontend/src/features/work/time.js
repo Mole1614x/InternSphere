@@ -27,6 +27,6 @@ export function interpolate(snapshot, elapsedSeconds=0) {
 export function validWorkSnapshot(s, role) {
   const count=n=>Number.isSafeInteger(n)&&n>=0;
   if (!s||!Number.isFinite(Date.parse(s.server_time))||typeof s.organization_date!=='string'||!Array.isArray(s.events))return false;
-  return role==='admin'?['eligible','active','on_break','not_checked_in','checked_out','attention','targets_met','productive_seconds'].every(k=>count(s[k]))
+  return role==='admin'?['eligible','active','on_break','not_checked_in','checked_out','attention','targets_met','productive_seconds'].every(k=>count(s[k])) && (s.monitored==null||(count(s.monitored)&&s.eligible<=s.monitored&&s.monitored===s.active+s.on_break+s.not_checked_in+s.checked_out+s.attention))
     : ['productive_seconds','break_seconds','target_seconds','remaining_seconds'].every(k=>count(s[k]))&&['not_checked_in','active','on_break','checked_out'].includes(s.status)&&Array.isArray(s.sessions)&&typeof s.can_check_in==='boolean';
 }

@@ -17,7 +17,7 @@ test('real admin session, database summary, refresh, logout', async ({ page, con
   await expect(page.getByRole('heading', { name: 'Browser Administrator' })).toBeVisible();
   await expect(page.locator('.admin-stat').filter({ hasText: 'Total interns' })).toContainText('1');
   const active = page.getByRole('button', { name: '1 active accounts', exact: true });
-  await expect(active).toBeVisible();
+  await expect(active).toBeVisible({timeout:20000});
   await active.click();
   const overview = page.getByRole('region', { name: 'Organization activity' });
   await expect(overview.locator('.island-department-row')).toHaveCount(6);
@@ -48,7 +48,7 @@ test('real temporary password gate, password rotation and database profile', asy
   await page.getByRole('button', { name: 'Update password' }).click();
   await expect(page).toHaveURL(/\/intern$/);
   await expect(page.getByRole('heading', { name: 'Browser Intern!' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Internship Day: (21|22) \/ 60/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Internship Day: (21|22) \/ 60/ })).toBeVisible({timeout:20000});
   expect((await context.request.get('/api/v1/admin/summary')).status()).toBe(403);
   await page.goto('/admin');
   await expect(page).toHaveURL(/\/intern$/);

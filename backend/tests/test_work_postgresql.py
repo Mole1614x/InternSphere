@@ -229,3 +229,37 @@ def test_db_partial_unique_constraints(work):
         with pytest.raises(IntegrityError):db.commit()
         db.rollback()
     assert c.get(INTERN+"/current",headers=i).json()["status"]=="on_break"
+
+def test_deactivation_closes_open_break_and_revokes_token(work):
+    (c,a,i,o,ids,deps,today),now=work
+    state=successful(post(c,i,"check-in"))
+    now[0]+=timedelta(hours=1)
+    state=successful(post(c,i,"take-break",state))
+    now[0]+=timedelta(minutes=15)
+    successful(c.patch("/api/v1/admin/interns/"+str(ids[0]),headers=a,json={"is_active":False}))
+    assert c.get(INTERN+"/current",headers=i).status_code==401
+    row=successful(c.get(ADMIN+f"/records/{ids[0]}/{today}",headers=a))
+    assert row["productive_seconds"]==3600 and row["break_seconds"]==900
+    assert row["sessions"][0]["status"]=="checked_out"
+    assert row["history"][0]["action"]=="force_close" and row["history"][0]["changes"]["trigger"]=="account_deactivation"
+
+def test_abandoned_session_counts_once(work):
+    (c,a,i,o,ids,deps,today),now=work
+    state=successful(post(c,i,"check-in"))
+    now[0]+=timedelta(days=1)
+    summary=successful(c.get(ADMIN+"/summary",headers=a))
+    assert summary["attention"]>=1
+    assert summary["monitored"]==sum(summary[k] for k in ("active","on_break","checked_out","not_checked_in","attention"))
+
+def test_deactivation_races_work_transition(work):
+    (c,a,i,o,ids,deps,today),now=work
+    state=successful(post(c,i,"check-in"))
+    now[0]+=timedelta(minutes=20)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first=pool.submit(c.patch,"/api/v1/admin/interns/"+str(ids[0]),headers=a,json={"is_active":False})
+        second=pool.submit(post,c,i,"take-break",state)
+        assert first.result().status_code==200
+        assert second.result().status_code in (200,401,403,409)
+    row=successful(c.get(ADMIN+f"/records/{ids[0]}/{today}",headers=a))
+    assert row["sessions"][0]["status"]=="checked_out"
+    assert c.get(INTERN+"/current",headers=i).status_code==401

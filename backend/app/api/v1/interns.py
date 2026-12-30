@@ -118,7 +118,7 @@ def register_intern(payload: InternRegistration, admin: AdminUser, db: DBSession
     user.intern_profile = InternProfile(department=department, duration=duration,
                                         joining_date=payload.joining_date, end_date=end,
                                         custom_duration_days=payload.custom_duration_days)
-    reconcile_schedule(user.intern_profile, payload.joining_date, end, organization_today())
+    reconcile_schedule(user.intern_profile, payload.joining_date, end, organization_today(), admin.id)
     db.add(user)
     commit(db)
     return serialize_user(user)
@@ -141,7 +141,7 @@ def edit_intern(user_id: int, payload: InternPatch, admin: AdminUser, db: DBSess
         duration_id = fields.get("duration_id", profile.duration_id)
         custom = fields.get("custom_duration_days", profile.custom_duration_days if duration_id == profile.duration_id else None)
         duration, end = duration_and_end(db, duration_id, joining, custom)
-        reconcile_schedule(profile, joining, end, organization_today())
+        reconcile_schedule(profile, joining, end, organization_today(), admin.id)
         profile.joining_date, profile.end_date, profile.duration = joining, end, duration
         profile.custom_duration_days = custom
     if "full_name" in fields:
@@ -150,6 +150,9 @@ def edit_intern(user_id: int, payload: InternPatch, admin: AdminUser, db: DBSess
     active = fields.get("is_active", user.is_active)
     if email != user.email or active != user.is_active:
         revoke_sessions(user)
+    if user.is_active and not active:
+        from app.services.work import close_on_deactivation
+        close_on_deactivation(db, user, admin)
     user.email, user.is_active = email, active
     commit(db)
     return serialize_user(user)

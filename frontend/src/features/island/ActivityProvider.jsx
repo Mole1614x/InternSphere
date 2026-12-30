@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import useWorkSnapshot from '../work/useWorkSnapshot.js';
 import {duration} from '../work/time.js';
+import useAssessmentSnapshot from './useAssessmentSnapshot.js';
 import useTaskSnapshot from './useTaskSnapshot.js';
 import { getPreviewSummary, subscribePreview } from '../workspace/previewOrganization.js';
 import { useAuth } from '../auth/AuthProvider.jsx';
@@ -83,6 +84,7 @@ export default function ActivityProvider({ role, scope, preview, data, children 
   const [events, setEvents] = useState([]);
   const [online, setOnline] = useState(() => navigator.onLine);
   const tasks = useTaskSnapshot(role, scope, preview);
+  const assessments = useAssessmentSnapshot(role, scope, preview);
   const work = useWorkSnapshot(role, scope, preview);
   const remoteAdmin = useAdminSnapshot(role === 'admin' && !preview, scope);
   const previewSummary = useSyncExternalStore(subscribePreview,getPreviewSummary);
@@ -120,18 +122,29 @@ export default function ActivityProvider({ role, scope, preview, data, children 
     }
     lastProfile.current=profileSignature;
   },[profileSignature,scope,role,publish]);
-  const assessmentId = !preview && role==='intern' && data.next && data.next.days_until>=0 && data.next.days_until<=2 ? data.next.id : null;
-  const dueCount = !preview && role==='admin' ? admin.snapshot?.due_assessments || 0 : 0;
-  const reminderDay=admin.snapshot?.organization_date;
-  useEffect(() => {
-    if (assessmentId) publish({scope,role,id:'assessment-reminder:'+assessmentId,source:'assessment',type:'warning',priority:1,
-      title:data.next.days_until===0?'Assessment due today':'Upcoming assessment',compact:'Assessment reminder',
-      description:data.next.milestone+' · '+data.next.timing,tone:'amber',route:'assessments',expiresAt:Date.now()+15000,dismissible:true});
-  },[assessmentId,publish,scope,role]);
-  useEffect(() => {
-    if (dueCount) publish({scope,role,id:'assessments-due:'+reminderDay,source:'assessment',type:'warning',priority:1,
-      title:dueCount+' assessments due today',tone:'amber',route:'assessments',expiresAt:Date.now()+15000,dismissible:true});
-  },[dueCount,reminderDay,publish,scope,role]);
+  const assessmentSeen=useRef(null);
+  useEffect(()=>{
+    if(assessments.status!=='ready'||!assessments.snapshot)return;
+    const {summary,events:history,organization_date:day}=assessments.snapshot;
+    const key='intersphere-assessment-seen:'+scope;
+    if(assessmentSeen.current===null){
+      let remembered=[];
+      try{remembered=JSON.parse(sessionStorage.getItem(key)||'[]');}catch{}
+      assessmentSeen.current=new Set(Array.isArray(remembered)?remembered:[]);
+    }
+    const seen=assessmentSeen.current;
+    const labels={launched:'Assessment started',submitted:'Assessment submitted',evaluation_pending:'Evaluation pending',completed:'Assessment result available',provider_failure:'Assessment provider unavailable',rescheduled:'Assessment rescheduled',bypassed:'Assessment bypassed'};
+    const fresh=history.filter(e=>!seen.has('event:'+e.id)&&labels[e.action]&&(Date.now()-Date.parse(e.created_at)<120000||['rescheduled','bypassed','completed','provider_failure'].includes(e.action)));
+    for(const e of history)seen.add('event:'+e.id);
+    for(const e of fresh.slice(0,3)){
+      const urgent=['provider_failure','rescheduled','bypassed'].includes(e.action);
+      publish({scope,role,id:'assessment-event:'+e.id,source:'assessment',type:urgent?'warning':'success',priority:urgent?1:2,
+        tone:urgent?'amber':'green',title:labels[e.action],route:'assessments',expiresAt:Date.now()+8000,dismissible:true});
+    }
+    const urgent=summary.sync_failed?['sync',summary.sync_failed+' assessment sync failure(s)']:summary.overdue?['overdue',summary.overdue+' overdue assessment(s)']:summary.due?['due',summary.due+' assessment(s) due today']:role==='intern'&&assessments.snapshot.next?.days_until>0&&assessments.snapshot.next.days_until<=2?['upcoming','Upcoming assessment']:null;
+    if(urgent&&!preview&&!seen.has(urgent[0]+':'+day)){seen.add(urgent[0]+':'+day);publish({scope,role,id:'assessment-'+urgent[0]+':'+day,source:'assessment',type:'warning',priority:1,tone:'amber',title:urgent[1],route:'assessments',expiresAt:Date.now()+12000,dismissible:true});}
+    if(seen.size)try{sessionStorage.setItem(key,JSON.stringify([...seen].slice(-200)));}catch{}
+  },[assessments.snapshot,assessments.status,scope,role,publish,preview]);
   const seenTaskEvents = useRef(null);
   const priorDaily = useRef(null);
   useEffect(() => {
@@ -213,7 +226,7 @@ export default function ActivityProvider({ role, scope, preview, data, children 
     : { id: 'overview', type: 'internship', priority: 4, title: progress ? `Internship Day: ${progress.currentDay} / ${progress.totalDays}` : 'Internship not configured',
       tone: 'green', progress: progress?.progress, source: 'profile' };
   const baseActivity = normalizeActivity({ ...baseline, role, scope, startedAt: 0 }, scope, role);
-  const connectivity = !online || (role === 'admin' && !preview && admin.status === 'stale') || (!preview && work.status === 'stale')
+  const connectivity = !online || (role === 'admin' && !preview && admin.status === 'stale') || (!preview && (work.status === 'stale' || assessments.status === 'stale'))
     ? normalizeActivity({ id: 'connection', scope, role, type: 'connection', priority: 0, tone: 'amber',
         title: !online ? 'Connection lost' : 'Updates unavailable',
         description: !online ? 'Reconnect to refresh your workspace.' : 'Account counts may be out of date. Retry when connected.',
@@ -223,8 +236,9 @@ export default function ActivityProvider({ role, scope, preview, data, children 
     ? normalizeActivity({scope,role,id:'task-progress',type:'progress',priority:4,source:'tasks',title:role==='intern'?'Today’s task progress':'Assignment progress',compact:taskCounts.completed+'/'+(taskCounts.total-taskCounts.cancelled)+' tasks',progress:taskCounts.completion_percentage,tone:'green',route:'tasks',startedAt:1},scope,role) : null;
   const working = role==='intern'&&work.status==='ready'&&['active','on_break'].includes(work.snapshot?.status)&&!work.snapshot.requires_attention
     ? normalizeActivity({scope,role,id:'work-current',source:'work',type:'progress',priority:3,tone:work.snapshot.status==='on_break'?'amber':'green',title:work.snapshot.status==='on_break'?'On break':'Working session active',compact:work.snapshot.status==='on_break'?'On break':'Working',route:'work-hours',startedAt:0},scope,role) : null;
-  const activities = orderActivities([baseActivity, ...(working?[working]:[]), ...events, ...(taskProgress?[taskProgress]:[]), ...(connectivity ? [connectivity] : [])]);
+  const ongoingAssessment=role==='intern'&&assessments.status==='ready'&&['in_progress','submitted','evaluation_pending'].includes(assessments.snapshot?.next?.status) ? normalizeActivity({scope,role,id:'assessment-current',source:'assessment',type:'progress',priority:3,tone:'green',title:assessments.snapshot.next.status==='in_progress'?'Assessment in progress':'Assessment evaluation pending',route:'assessments',startedAt:1},scope,role):null;
+  const activities = orderActivities([baseActivity, ...(working?[working]:[]), ...events, ...(ongoingAssessment?[ongoingAssessment]:[]), ...(taskProgress?[taskProgress]:[]), ...(connectivity ? [connectivity] : [])]);
   const value = { role, scope, preview, activities, primary: activities[0], secondary: activities[1] ?? null,
-    progress, admin, tasks, work, publish, dismiss, cancel, invalidate: admin.invalidate };
+    progress, admin, tasks, work, assessments, publish, dismiss, cancel, invalidate: admin.invalidate };
   return <ActivityContext.Provider value={value}>{children}</ActivityContext.Provider>;
 }

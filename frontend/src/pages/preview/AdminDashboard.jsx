@@ -8,7 +8,7 @@ import { percentage } from '../../features/workspace/progress.js';
 
 export default function AdminDashboard() {
   const { data, base, preview } = useOutletContext();
-  const { admin, tasks, work } = useIslandActivities();
+  const { admin, tasks, work, assessments } = useIslandActivities();
   const summary = admin.snapshot;
   const taskSummary=tasks.snapshot?.summary;
   const departments = (summary?.departments || []).map((d) => ({ name: d.name, count: d.total_interns }));
@@ -53,10 +53,13 @@ export default function AdminDashboard() {
           {taskSummary&&<div><div className="progress-label"><span>Task completion</span><strong>{taskSummary.completed}/{taskSummary.total-taskSummary.cancelled}</strong></div><ProgressBar value={taskSummary.completion_percentage} label="Organization task completion"/><p className="workspace-status">{taskSummary.total} assigned · {taskSummary.pending} pending · {taskSummary.cancelled} cancelled</p></div>}
           {tasks.status==='stale'&&<p className="workspace-status">Task data unavailable. <button className="text-link" onClick={tasks.refresh}>Retry</button></p>}
           {taskSummary&&<><Link className="glass-card action-row" to={base+'/tasks?status=blocked'}><div><strong>{taskSummary.blocked}</strong><span>Blocked tasks</span></div><ArrowRight size={19}/></Link><Link className="glass-card action-row" to={base+'/tasks?overdue=true'}><div><strong>{taskSummary.overdue}</strong><span>Overdue tasks</span></div><ArrowRight size={19}/></Link></>}
-{!preview && summary && <p className="workspace-status">{summary.ongoing_internships??0} ongoing · {summary.upcoming_internships??0} upcoming · {summary.completed_internships??0} completed internships</p>}{(preview ? data.actions.filter(a=>a.destination==='assessments') : summary ? [
-            {title:'Upcoming assessments',count:summary.upcoming_assessments??0,destination:'assessments'},
-            {title:'Assessments due today',count:summary.due_assessments??0,destination:'assessments'},
-            {title:'Overdue assessments',count:summary.overdue_assessments??0,destination:'assessments'},
+{!preview && summary && <p className="workspace-status">{summary.ongoing_internships??0} ongoing · {summary.upcoming_internships??0} upcoming · {summary.completed_internships??0} completed internships</p>}{assessments.status==='stale'&&<p className="workspace-status">Assessment updates unavailable. <button className="text-link" onClick={assessments.refresh}>Retry</button></p>}
+          {(assessments.snapshot ? [
+            {title:'Upcoming assessments',count:assessments.snapshot.summary.upcoming,destination:'assessments?status=upcoming'},
+            {title:'Assessments due today',count:assessments.snapshot.summary.due,destination:'assessments?status=due'},
+            {title:'Overdue assessments',count:assessments.snapshot.summary.overdue,destination:'assessments?status=overdue'},
+            {title:'Awaiting evaluation',count:assessments.snapshot.summary.submitted+assessments.snapshot.summary.evaluation_pending,destination:'assessments?evaluation_status=awaiting'},
+            {title:'Assessment sync failures',count:assessments.snapshot.summary.sync_failed,destination:'assessments?sync_status=failed'},
           ] : []).map((action) =>
             <Link key={action.title} to={`${base}/${action.destination}`} className="glass-card action-row">
               <div><strong>{action.count}</strong><span>{action.title}</span></div><ArrowRight size={19} aria-hidden="true" />

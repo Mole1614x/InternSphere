@@ -108,7 +108,7 @@ apply migrations 0003 and 0004. Create the first admin using the existing CLI;
 use the Admin → Departments / Interns pages to register an intern with a
 temporary password. Sign in as that intern and change the temporary password.
 Calendar milestones appear automatically, independently of Meriton AI.
-Assessment execution remains Phase 5; attendance and work tracking were subsequently implemented in Phase 4.
+Assessment execution and audited exceptions are now covered in Phase 5; attendance and work tracking were implemented in Phase 4.
 
 See [Phase 2 documentation](phases/Phase-2.md) for architecture, business rules,
 API endpoints, migration details, tests and limitations.
@@ -136,6 +136,22 @@ can monitor sessions, mark attendance and leave, adjust work policy and correct
 closed durations with documented reasons. Attendance is independent of the
 eight-hour working target. Read [Phase 4 documentation](phases/Phase-4.md) for
 database diagrams, APIs, date policy, verification, and limitations.
+
+## Phase 5 — Assessment execution and evaluation
+
+Apply migration `0007_assessment_execution` with `alembic upgrade head`.
+Interns can review mandatory 15-day milestones, launch an eligible assessment
+through the configured provider, track evaluation and review results.
+Admins can filter schedules, reschedule or bypass unattempted milestones with
+confirmed reasons, view audit history and retry supported synchronisation.
+The dashboard and Dynamic Island use backend-derived assessment state.
+
+**Real Meriton AI integration is blocked** until official authorized API
+documentation and credentials are available. The default provider is disabled.
+Only in a separate disposable database, set `MERITON_MODE=demo` and
+`MERITON_DEMO_ENABLED=true` to exercise the clearly labeled local demonstration
+workflow. Demo scores are not Meriton AI results. See [Phase 5](phases/Phase-5.md)
+for architecture, API, policy, test evidence and Phase 6 roadmap.
 
 ## Master roadmap
 

@@ -1,5 +1,6 @@
 """Environment-based settings shared by the application and database."""
 from functools import lru_cache
+from typing import Literal
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -37,6 +38,8 @@ class Settings(BaseSettings):
     jwt_access_token_minutes: int = Field(default=30, ge=5, le=60)
     auth_cookie_secure: bool = True
     organization_timezone: str = "Asia/Kolkata"
+    meriton_mode: Literal["disabled", "demo", "real"] = "disabled"
+    meriton_demo_enabled: bool = False
 
     @field_validator("organization_timezone")
     @classmethod
