@@ -138,7 +138,7 @@ export default function ActivityProvider({ role, scope, preview, data, children 
     if (seenTaskEvents.current === null) {
       let remembered = [];
       if (!preview) { try { remembered = JSON.parse(sessionStorage.getItem(key) || '[]'); } catch {} }
-      seenTaskEvents.current = new Set([...remembered, ...history.map(e => 'event:'+e.id)]);
+      seenTaskEvents.current = new Set([...(Array.isArray(remembered)?remembered:[]), ...history.map(e => 'event:'+e.id)]);
     }
     const seen = seenTaskEvents.current;
     const dailyDone=today_summary.total>today_summary.cancelled&&today_summary.completed===today_summary.total-today_summary.cancelled;

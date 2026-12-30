@@ -24,7 +24,7 @@ test('real assignment, blocker, resume, completion, audit, dashboard and cancell
     await form.getByLabel('Intern',{exact:true}).selectOption({label:'Browser Intern'});
     await form.getByLabel('Period',{exact:true}).selectOption(period);
     await form.getByRole('button',{name:'Assign task'}).click();
-    await expect(page.getByRole('status').filter({hasText:'Task assigned'}).first()).toBeVisible();
+    await expect(page.locator('main .management-notice').filter({hasText:'Task assigned'})).toBeVisible();
     await expect(form).toHaveCount(0);
   };
   await assign(morning,'morning');await assign(evening,'evening');

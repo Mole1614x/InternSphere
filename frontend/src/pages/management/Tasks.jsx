@@ -14,7 +14,7 @@ const label=s=>String(s||'').replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCas
 const todayLocal=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const terminal=t=>['completed','cancelled'].includes(t.status);
 function Select({name,value,change,values,all,required=false,disabled=false}){
-  return <label>{name}<select value={value??''} required={required} disabled={disabled} onChange={e=>change(e.target.value)}>
+  return <label>{name}<select aria-label={name} value={value??''} required={required} disabled={disabled} onChange={e=>change(e.target.value)}>
     <option value="">{all||'Select '+name.toLowerCase()}</option>{values.map(v=>typeof v==='string'?<option key={v} value={v}>{label(v)}</option>:<option key={v.id} value={v.id}>{v.name}</option>)}
   </select></label>;
 }
@@ -67,9 +67,9 @@ function AssignmentForm({task,day,busy,save,close,revision}){
 }
 
 function History({path,revision}){
-  const [page,setPage]=useState(1);
-  const feed=useManagementFeed(query(path+'/history',{page,page_size:10}),revision);
-  return <div className="task-history"><h3>Activity history</h3><FeedState feed={feed} retry={()=>setPage(1)} empty="No recorded changes."/>
+  const [page,setPage]=useState(1),[retry,setRetry]=useState(0);
+  const feed=useManagementFeed(query(path+'/history',{page,page_size:10}),revision+':'+retry);
+  return <div className="task-history"><h3>Activity history</h3><FeedState feed={feed} retry={()=>setRetry(n=>n+1)} empty="No recorded changes."/>
     <ul>{feed.data?.items.map(h=><li key={h.id}><div><strong>{label(h.action)}{h.previous_status&&h.previous_status!==h.new_status?' · '+label(h.previous_status)+' → '+label(h.new_status):''}</strong><small>{h.actor_name} · {new Date(h.created_at).toLocaleString()}</small>
       {h.remarks&&<p>{h.remarks}</p>}{h.blocker_reason&&<p>Blocker: {h.blocker_reason}</p>}{Object.keys(h.changes||{}).length>0&&<details><summary>Changed fields</summary>{Object.entries(h.changes).map(([k,v])=><p key={k}>{label(k)}: {String(v.before)} → {String(v.after)}</p>)}</details>}</div></li>)}</ul>
     <Pagination data={feed.data} page={page} setPage={setPage}/>

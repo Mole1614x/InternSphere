@@ -60,3 +60,8 @@ test('recovered connectivity can notify again on a new outage, and success displ
   const success = { id: 'saved', priority: 2, type: 'success', startedAt: 3000 };
   assert.equal(sync(initialPresentation, [success, baseline], 3000).deadline, 6000);
 });
+
+test('task routine notices reveal once while progress remains compact', () => {
+  assert.equal(peekDuration({source:'tasks',type:'notice',priority:3}),2500);
+  assert.equal(peekDuration({source:'tasks',type:'progress',priority:4}),0);
+});

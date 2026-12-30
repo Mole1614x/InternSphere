@@ -183,3 +183,23 @@ def test_overdue_organization_day_and_db_constraints(workspace,monkeypatch):
         db.rollback()
         assert db.get(TaskAssignment,t2["id"]).status=="not_started"
         assert db.scalar(select(func.count()).select_from(TaskHistory).where(TaskHistory.task_id==t2["id"]))==1
+
+def test_deadline_crosses_indian_midnight(workspace, monkeypatch):
+    from datetime import datetime, time, timezone
+    from zoneinfo import ZoneInfo
+    from app.services import timeline as clock
+    c,a,i,o,ids,deps,today=workspace
+    task=create(workspace)
+    midnight=datetime.combine(today+timedelta(days=1),time.min,ZoneInfo("Asia/Kolkata"))
+    class Before(datetime):
+        @classmethod
+        def now(cls,tz=None):
+            return (midnight-timedelta(seconds=1)).astimezone(tz)
+    class After(datetime):
+        @classmethod
+        def now(cls,tz=None):
+            return midnight.astimezone(tz)
+    monkeypatch.setattr(clock,"datetime",Before)
+    assert c.get(INTERN+"/"+str(task["id"]),headers=i).json()["overdue"] is False
+    monkeypatch.setattr(clock,"datetime",After)
+    assert c.get(INTERN+"/"+str(task["id"]),headers=i).json()["overdue"] is True
