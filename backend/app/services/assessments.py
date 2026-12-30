@@ -185,6 +185,8 @@ def launch(db, actor, schedule_id):
             dest = meriton.validate_destination(provider.launch_url(attempt.external_attempt_reference),provider.mode)
         else:
             response = provider.launch(row.id)
+            if not isinstance(response,meriton.Launch):
+                raise meriton.ProviderError("Malformed launch response.")
             dest = meriton.validate_destination(response.destination,provider.mode)
             if not all(isinstance(ref,str) and 0 < len(ref) <= 200 for ref in (response.assessment_reference,response.attempt_reference)):
                 raise meriton.ProviderError("Invalid provider reference.")

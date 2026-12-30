@@ -675,3 +675,20 @@ button.dynamic-island:active { transform: scale(.985); }
 @media(max-width:580px){.work-calendar{gap:3px}.work-calendar-day{min-height:48px;border-radius:9px}.work-calendar-day small{font-size:9px}.work-timer-value{font-size:28px}.work-timer-value small{font-size:11px}.work-summary strong{font-size:16px}}
 .management-fields .work-weekdays input,.management-filters .work-check-label input {width:auto; padding:0;}
 .work-timer-compact .work-remaining {font-size:11px;}
+
+/* Phase 5 — assessment details follow the existing Ocean Glass surfaces. */
+.assessment-overview,.assessment-detail{padding:clamp(16px,2vw,26px);margin:0 0 18px;display:grid;gap:14px}
+.assessment-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:14px}
+.assessment-metrics>div{display:grid;gap:5px}
+.assessment-metrics strong,.assessment-score{font-size:clamp(22px,3vw,34px);font-weight:750;font-variant-numeric:tabular-nums}
+.assessment-metrics .work-number,.assessment-score .work-number,.assessment-metrics .clock-accent,.assessment-score .clock-accent{display:inline;font:inherit;letter-spacing:inherit}
+.assessment-actions{display:flex;flex-wrap:wrap;gap:10px}
+.assessment-form{display:grid;gap:12px;max-width:620px}
+.assessment-form>label,.assessment-form fieldset{display:grid;gap:8px}
+.assessment-form fieldset{border:1px solid rgba(100,150,175,.25);border-radius:14px;padding:12px}
+.assessment-form fieldset label,.assessment-form .assessment-confirm{display:flex;align-items:center;gap:8px}
+.assessment-form textarea,.assessment-form input[type=date]{padding:10px;border:1px solid rgba(100,150,175,.4);border-radius:10px;background:rgba(255,255,255,.55);color:inherit}
+.assessment-history{display:grid;gap:10px;padding-left:22px;overflow-wrap:anywhere}
+.assessment-history p,.assessment-result p{margin:5px 0}
+.assessment-card .assessment-state{gap:6px}
+.assessment-result{padding:14px;border-radius:14px;background:rgba(255,255,255,.25);overflow-wrap:anywhere}

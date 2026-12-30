@@ -5,6 +5,7 @@ import ProgressBar from '../../components/ocean/ProgressBar.jsx';
 import WorkspaceDate from '../../components/ocean/WorkspaceDate.jsx';
 import { useIslandActivities } from '../../features/island/ActivityProvider.jsx';
 import { useTaskActions } from '../management/taskActions.jsx';
+import { nextDisplay } from '../management/Assessments.jsx';
 import { Notice } from '../management/shared.jsx';
 import WorkTimer, {WorkStats} from '../../components/ocean/WorkTimer.jsx';
 
@@ -15,9 +16,11 @@ function greeting() {
 
 export default function InternDashboard() {
   const { data, base } = useOutletContext();
-  const {tasks}=useIslandActivities();
+  const {tasks,assessments}=useIslandActivities();
   const actions=useTaskActions();
   const todayTasks=tasks.snapshot?.today_tasks||[];
+  const next=assessments.snapshot?nextDisplay(assessments.snapshot.next):data.next;
+  const overdue=assessments.snapshot?.summary.overdue??data.overdueAssessments;
   const counts=tasks.snapshot?.today_summary;
 
   return (
@@ -72,11 +75,12 @@ export default function InternDashboard() {
             <div><h2 id="next-heading">Next up</h2><p>Your next mandatory assessment.</p></div>
           </div>
           <GlassCard as="div" className="next-detail">
-            {data.next ? <><h3>{data.next.title}</h3>
-            <p><CalendarDays aria-hidden="true" />{data.next.milestone}</p>
-            <p><Clock3 aria-hidden="true" />{data.next.timing}</p></> : <p className="workspace-status">No outstanding assessment scheduled.</p>}
-            {data.overdueAssessments>0&&<p className="assessment-overdue-text">{data.overdueAssessments} overdue assessment(s) · View calendar</p>}
-            <Link className="ocean-button" to={`${base}/assessments`}>View details <ArrowRight aria-hidden="true" size={19} /></Link>
+            {next ? <><h3>{next.title}</h3>
+            <p><CalendarDays aria-hidden="true" />{next.milestone}</p>
+            <p><Clock3 aria-hidden="true" />{next.timing}</p></> : <p className="workspace-status">No outstanding assessment scheduled.</p>}
+            {overdue>0&&<p className="assessment-overdue-text">{overdue} overdue assessment(s) · View calendar</p>}
+            {assessments.status==='stale'&&<p className="workspace-status">Assessment updates unavailable. <button className="text-link" onClick={assessments.refresh}>Retry</button></p>}
+            <Link className="ocean-button" to={`${base}/assessments${next?.id?'?assessment='+next.id:''}`}>{next?.can_launch?(next.status==='in_progress'?'Continue assessment':'Start assessment'):next?.can_sync?'Check evaluation':'View details'} <ArrowRight aria-hidden="true" size={19} /></Link>
           </GlassCard>
         </GlassCard>
       </div>
