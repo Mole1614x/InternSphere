@@ -3,13 +3,12 @@ import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { Plus, UserRound } from 'lucide-react';
 import GlassCard from '../../components/ocean/GlassCard.jsx';
 import ProgressBar from '../../components/ocean/ProgressBar.jsx';
-import { useAuth } from '../../features/auth/AuthProvider.jsx';
-import { FeedState, Heading, Notice, Pagination, mutation, query, useManagementActions, useManagementFeed } from './shared.jsx';
+import { FeedState, Heading, Notice, Pagination, mutation, query, useManagementActions, useManagementFeed, useManagementRequest } from './shared.jsx';
 
 const path='/api/v1/admin/interns';
 const departmentPath='/api/v1/admin/departments';
 function DateEstimate({ duration, joining, custom }) {
-  const {request}=useAuth();
+  const request=useManagementRequest();
   const [info,setInfo]=useState(null);
   useEffect(()=>{
     setInfo(null);

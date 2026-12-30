@@ -33,9 +33,9 @@ export default function LiveClock({ now, compact = false }) {
   return (
     <time className={compact ? "island-clock" : "workspace-clock"} dateTime={machineTime} aria-label={`Local time ${text} ${period}`}>
       <span className="clock-value">
-        <span className={compact ? "island-clock-accent" : "clock-accent clock-digit"} key={`leading-${first}`}>{first}</span>{[...rest].map((character, index) =>
+        <span className={compact ? "island-clock-accent clock-digit" : "clock-accent clock-digit"} key={`leading-${first}`}>{first}</span>{[...rest].map((character, index) =>
         character === ':' ? <span className="clock-colon" key={`colon-${index}`}>:</span> :
-          <span className={compact ? undefined : "clock-digit"} key={`digit-${index}-${character}`}>{character}</span>
+          <span className={"clock-digit"} key={`digit-${index}-${character}`}>{character}</span>
         )}
       </span>
       <span className={compact ? "island-clock-period" : "clock-period"} key={period}> {period}</span>

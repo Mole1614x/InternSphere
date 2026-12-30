@@ -3,19 +3,19 @@ import { ArrowRight, UsersRound, CalendarCheck, ListTodo, Building2 } from 'luci
 import { Link, useOutletContext } from 'react-router-dom';
 import GlassCard from '../../components/ocean/GlassCard.jsx';
 import ProgressBar from '../../components/ocean/ProgressBar.jsx';
-import LiveClock from '../../components/ocean/LiveClock.jsx';
+import WorkspaceDate from '../../components/ocean/WorkspaceDate.jsx';
 import { percentage } from '../../features/workspace/progress.js';
 
 export default function AdminDashboard() {
   const { data, base, preview } = useOutletContext();
   const { admin } = useIslandActivities();
   const summary = admin.snapshot;
-  const departments = preview ? data.departments : (summary?.departments || []).map((d) => ({ name: d.name, count: d.total_interns }));
+  const departments = (summary?.departments || []).map((d) => ({ name: d.name, count: d.total_interns }));
   const total = summary?.total_interns ?? 0;
   const summaries = preview ? [
     { label: 'Total interns', value: total, icon: UsersRound },
-    { label: 'Present today', value: Math.round(percentage(data.present, total)) + '%', icon: CalendarCheck },
-    { label: 'Tasks completed', value: `${data.completedTasks} / ${data.assignedTasks}`, icon: ListTodo },
+    { label: 'Active accounts', value: summary?.active_interns ?? '—', icon: CalendarCheck },
+    { label: 'Inactive accounts', value: summary?.inactive_interns ?? '—', icon: ListTodo },
   ] : [
     { label: 'Total interns', value: summary?.total_interns ?? '—', icon: UsersRound },
     { label: 'Active accounts', value: summary?.active_interns ?? '—', icon: CalendarCheck },
@@ -25,7 +25,7 @@ export default function AdminDashboard() {
     <>
       <header className="workspace-hero">
         <div><p className="hero-greeting">Welcome,</p><h1>{preview ? 'Administrator' : data.name}</h1><p className="hero-meta">Internship management</p></div>
-        <LiveClock />
+        <WorkspaceDate date={summary?.organization_date} timezone={summary?.organization_timezone}/>
       </header>
       {!preview && admin.status === 'stale' && <p role="status" className="workspace-status">{summary ? 'Showing last known account totals.' : 'Unable to load account totals.'} <button className="text-link" onClick={admin.refresh}>Retry</button></p>}
       {!preview && !summary && admin.status === 'loading' && <p role="status" className="workspace-status">Loading account totals…</p>}
@@ -45,8 +45,12 @@ export default function AdminDashboard() {
           <Link className="text-link" to={`${base}/departments`}>View departments <ArrowRight size={16} aria-hidden="true" /></Link>
         </GlassCard>
         <GlassCard className="next-panel" aria-labelledby="action-heading">
-          <div className="panel-heading"><ListTodo aria-hidden="true" /><div><h2 id="action-heading">Needs attention</h2><p>Upcoming work and reviews.</p></div></div>
-          <div className="action-list">{!preview && <p className="workspace-status">Work and review modules are not connected yet.</p>}{(data.actions || []).map((action) =>
+          <div className="panel-heading"><ListTodo aria-hidden="true" /><div><h2 id="action-heading">Needs attention</h2><p>Internship and assessment milestones.</p></div></div>
+          <div className="action-list">{!preview && summary && <p className="workspace-status">{summary.ongoing_internships??0} ongoing · {summary.upcoming_internships??0} upcoming · {summary.completed_internships??0} completed internships</p>}{(preview ? data.actions : summary ? [
+            {title:'Upcoming assessments',count:summary.upcoming_assessments??0,destination:'assessments'},
+            {title:'Assessments due today',count:summary.due_assessments??0,destination:'assessments'},
+            {title:'Overdue assessments',count:summary.overdue_assessments??0,destination:'assessments'},
+          ] : []).map((action) =>
             <Link key={action.title} to={`${base}/${action.destination}`} className="glass-card action-row">
               <div><strong>{action.count}</strong><span>{action.title}</span></div><ArrowRight size={19} aria-hidden="true" />
             </Link>

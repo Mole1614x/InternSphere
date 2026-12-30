@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { Building2, Plus } from 'lucide-react';
+import { useIslandActivities } from '../../features/island/ActivityProvider.jsx';
 import GlassCard from '../../components/ocean/GlassCard.jsx';
 import { FeedState, Heading, Notice, Pagination, query, useManagementActions, useManagementFeed } from './shared.jsx';
 
@@ -23,10 +24,11 @@ function DepartmentForm({ selected, busy, save, cancel }) {
 
 export default function Departments() {
   const {base}=useOutletContext();
+  const {admin}=useIslandActivities();
   const [searchParams,setSearchParams]=useSearchParams();
   const selected=searchParams.get('department');
   const [q,setQ]=useState(''), [status,setStatus]=useState(''), [page,setPage]=useState(1), [version,setVersion]=useState(0), [form,setForm]=useState(null);
-  const feed=useManagementFeed(selected ? path+'/'+encodeURIComponent(selected) : query(path,{q,is_active:status,page,page_size:12}),version);
+  const feed=useManagementFeed(selected ? path+'/'+encodeURIComponent(selected) : query(path,{q,is_active:status,page,page_size:12}),version+":"+admin.snapshot?.active_interns+":"+admin.snapshot?.total_interns);
   const list=selected && feed.data ? {...feed,data:{items:[feed.data],total:1,page:1,page_size:1}} : feed;
   const {busy,feedback,perform,setFeedback}=useManagementActions();
   const reload=()=>setVersion(n=>n+1);

@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { getPreviewSummary, subscribePreview } from '../workspace/previewOrganization.js';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { internshipProgress } from '../workspace/progress.js';
 import { normalizeActivity, orderActivities, updateActivities, nextExpiration, validAdminSnapshot } from './activity.js';
@@ -6,18 +7,6 @@ import { normalizeActivity, orderActivities, updateActivities, nextExpiration, v
 const ActivityContext = createContext(null);
 export const useIslandActivities = () => useContext(ActivityContext);
 const REFRESH_MS = 45000;
-
-function previewSnapshot(data) {
-  // Fictional accounts are restricted to the explicitly marked design preview.
-  const counts = [10, 6, 5, 8, 5, 4];
-  const departments = data.departments.map((d, i) => ({
-    id: i + 1, code: d.name.toLowerCase().replaceAll(' ', '_'), name: d.name, is_active: true,
-    total_interns: d.count, active_interns: counts[i] ?? d.count,
-  }));
-  const total_interns = departments.reduce((sum, d) => sum + d.total_interns, 0);
-  const active_interns = departments.reduce((sum, d) => sum + d.active_interns, 0);
-  return { total_interns, active_interns, inactive_interns: total_interns - active_interns, departments, as_of: new Date().toISOString() };
-}
 
 function useAdminSnapshot(enabled, scope) {
   const { request } = useAuth();
@@ -33,8 +22,10 @@ function useAdminSnapshot(enabled, scope) {
     if (!enabled) return undefined;
     let stopped = false;
     let pending = null;
+    let refreshAgain = false;
     let lastStarted = -Infinity;
     const run = async (force = false) => {
+      if (pending && force) { refreshAgain = true; return; }
       if (stopped || pending || document.hidden || (!navigator.onLine) ||
           (!force && Date.now() - lastStarted < 3000)) return;
       lastStarted = Date.now();
@@ -50,6 +41,7 @@ function useAdminSnapshot(enabled, scope) {
       } finally {
         clearTimeout(timeout);
         if (pending === controller) pending = null;
+        if (refreshAgain && !stopped) { refreshAgain = false; run(true); }
       }
     };
     refreshRef.current = run;
@@ -88,7 +80,8 @@ export default function ActivityProvider({ role, scope, preview, data, children 
   const [events, setEvents] = useState([]);
   const [online, setOnline] = useState(() => navigator.onLine);
   const remoteAdmin = useAdminSnapshot(role === 'admin' && !preview, scope);
-  const sample = useMemo(() => role === 'admin' && preview ? previewSnapshot(data) : null, [role, preview, data]);
+  const previewSummary = useSyncExternalStore(subscribePreview,getPreviewSummary);
+  const sample = role === "admin" && preview ? previewSummary : null;
   const admin = sample ? { snapshot: sample, status: 'ready', refresh: () => {}, invalidate: () => {} } : remoteAdmin;
   const publish = useCallback((input) => {
     const activity = normalizeActivity(input, scope, role);
@@ -112,6 +105,28 @@ export default function ActivityProvider({ role, scope, preview, data, children 
     const timer = setTimeout(() => setEvents((prev) => orderActivities(prev)), Math.min(2147483647, Math.max(0, expires - Date.now()) + 5));
     return () => clearTimeout(timer);
   }, [events]);
+  const profileSignature = !preview && role === 'intern' && data.user?.intern_profile
+    ? JSON.stringify([data.user.full_name,data.user.intern_profile.department.id,data.user.intern_profile.department.name,data.user.intern_profile.joining_date,data.user.intern_profile.end_date]) : null;
+  const lastProfile = useRef(null);
+  useEffect(() => {
+    if (profileSignature && lastProfile.current && lastProfile.current !== profileSignature) {
+      publish({scope,role,id:'profile-update:'+Date.now(),source:'profile',type:'success',priority:2,tone:'green',
+        title:'Internship profile updated',route:'profile',expiresAt:Date.now()+5500,dismissible:true});
+    }
+    lastProfile.current=profileSignature;
+  },[profileSignature,scope,role,publish]);
+  const assessmentId = !preview && role==='intern' && data.next && data.next.days_until>=0 && data.next.days_until<=2 ? data.next.id : null;
+  const dueCount = !preview && role==='admin' ? admin.snapshot?.due_assessments || 0 : 0;
+  const reminderDay=admin.snapshot?.organization_date;
+  useEffect(() => {
+    if (assessmentId) publish({scope,role,id:'assessment-reminder:'+assessmentId,source:'assessment',type:'warning',priority:1,
+      title:data.next.days_until===0?'Assessment due today':'Upcoming assessment',compact:'Assessment reminder',
+      description:data.next.milestone+' · '+data.next.timing,tone:'amber',route:'assessments',expiresAt:Date.now()+15000,dismissible:true});
+  },[assessmentId,publish,scope,role]);
+  useEffect(() => {
+    if (dueCount) publish({scope,role,id:'assessments-due:'+reminderDay,source:'assessment',type:'warning',priority:1,
+      title:dueCount+' assessments due today',tone:'amber',route:'assessments',expiresAt:Date.now()+15000,dismissible:true});
+  },[dueCount,reminderDay,publish,scope,role]);
   const progress = data.internship ? internshipProgress(data.internship) : null;
   const baseline = role === 'admin'
     ? { id: 'overview', type: 'overview', priority: 4,

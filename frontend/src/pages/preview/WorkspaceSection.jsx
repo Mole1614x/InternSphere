@@ -17,27 +17,9 @@ export default function WorkspaceSection() {
   const config = (role === 'intern' ? internNav : adminNav).find((item) => item.path === section);
   if (!config) return <GlassCard className="secondary-panel"><h1>Page not found</h1><Link className="text-link" to={base}>Back to dashboard</Link></GlassCard>;
 
-  if (section === 'assessments' && !preview) return <Assessments />;
-  if (section === 'interns' && role === 'admin' && !preview) return <Interns />;
-  if (section === 'departments' && role === 'admin' && !preview) return <Departments />;
-  if (section === 'departments' && role === 'admin') {
-    const all = admin.snapshot?.departments || [];
-    const selected = search.get('department');
-    const departments = selected === null ? all : all.filter((d) => String(d.id) === selected);
-    return <section className="secondary-page">
-      <Link className="text-link" to={base}><ArrowLeft size={17} aria-hidden="true" /> Dashboard</Link>
-      <h1>Departments</h1>
-      <GlassCard className="secondary-panel">
-        {selected !== null && <Link className="text-link" to={base + '/departments'}>All departments</Link>}
-        {preview && <p className="detail-note">Design preview · Sample data</p>}
-        {admin.status === 'stale' && <p role="status">Account data may be outdated. <button className="text-link" onClick={admin.refresh}>Retry</button></p>}
-        <ul className="detail-list">{departments.map((d) => <li key={d.id}><div><strong>{d.name}</strong><span>{d.active_interns} enabled accounts{!d.is_active ? ' · Inactive department' : ''}</span></div><span>{d.total_interns} interns</span></li>)}</ul>
-        {!departments.length && <p>{admin.snapshot ? 'No matching departments.' : 'Department data unavailable.'}</p>}
-        {!preview && <p className="detail-note">Account counts are read-only. Department management controls arrive in Phase 2.</p>}
-      </GlassCard>
-    </section>;
-  }
-
+  if (section === 'assessments') return <Assessments />;
+  if (section === 'interns' && role === 'admin') return <Interns />;
+  if (section === 'departments' && role === 'admin') return <Departments />;
   if (section === 'settings') return <section className="secondary-page">
     <Link className="text-link" to={base}><ArrowLeft size={17} aria-hidden="true" /> Dashboard</Link>
     <h1>Settings</h1>

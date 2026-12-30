@@ -17,7 +17,7 @@ export function nextDisplay(item) {
 }
 
 export default function Assessments() {
-  const {base,role}=useOutletContext();
+  const {base,role,preview}=useOutletContext();
   const [params,setParams]=useSearchParams();
   const [department,setDepartment]=useState(''),[status,setStatus]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),[page,setPage]=useState(1),[version,setVersion]=useState(0);
   const isAdmin=role==='admin';
@@ -40,6 +40,6 @@ export default function Assessments() {
       <div className="assessment-state"><span className={'status-chip assessment-'+a.status}>{a.status[0].toUpperCase()+a.status.slice(1)}</span><small>{assessmentTiming(a)}</small></div>
     </GlassCard>)}</div>
     {isAdmin&&<Pagination data={list.data} page={page} setPage={setPage}/>}
-    <p className="management-note">Assessment launching, results, and audited exceptions will be connected in Phase 5. The displayed schedule is stored in PostgreSQL.</p>
+    <p className="management-note">Assessment launching, results, and audited exceptions will be connected in Phase 5. {preview ? "This preview schedule uses fictional data." : "The displayed schedule is stored in PostgreSQL."}</p>
   </section>;
 }

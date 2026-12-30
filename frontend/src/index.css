@@ -554,3 +554,23 @@ button.dynamic-island:active { transform: scale(.985); }
 .assessment-due { background:#f7e1c1; color:#864a17; }
 [data-theme="dark"] .assessment-overdue { background:#63293b; color:#ffd4df; }
 [data-theme="dark"] .assessment-due { background:#61452c; color:#ffe2ba; }
+
+/* Preserve the spacious hero; the time now lives solely in the Island. */
+.workspace-date { display:flex; flex-direction:column; align-items:flex-end; flex:none; text-align:right; align-self:flex-start; margin:7px 0 0 auto; color:var(--ocean-ink); line-height:1.12; gap:6px; white-space:nowrap; }
+.workspace-date-weekday { font-size:clamp(15px,1.7vw,25px); font-weight:600; color:var(--ocean-muted); }
+.workspace-date-day { font-size:clamp(40px,5.5vw,84px); font-weight:750; letter-spacing:-.065em; }
+.workspace-date-meta { font-size:clamp(13px,1.35vw,19px); color:var(--ocean-muted); font-weight:500; }
+.island-clock { display:inline-flex; align-items:baseline; gap:.14em; line-height:1.15; }
+.island-clock .clock-value { display:inline-flex; align-items:baseline; gap:.035em; }
+.island-clock .clock-colon { padding-inline:.035em; }
+.island-clock .clock-digit { animation:none; }
+.assessment-overdue-text { color:#a4243c!important; font-size:13px!important; }
+[data-theme="dark"] .assessment-overdue-text { color:#ffb7be!important; }
+@media(max-width:640px) {
+  .workspace-date { gap:4px; }
+  .workspace-date-day { font-size:clamp(34px,10vw,49px); }
+  .workspace-date-weekday { font-size:14px; }
+  .workspace-date-meta { font-size:12px; }
+  /* Clear transient notices from the greeting on narrow screens without layout shifts. */
+  .workspace-top { min-height:88px; }
+}

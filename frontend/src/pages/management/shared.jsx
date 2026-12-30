@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
+import { previewRequest } from '../../features/workspace/previewOrganization.js';
 import { ArrowLeft } from 'lucide-react';
 import { useAuth } from '../../features/auth/AuthProvider.jsx';
 import { useIslandActivities } from '../../features/island/ActivityProvider.jsx';
@@ -8,8 +9,14 @@ export const mutation = (method, payload) => ({ method, headers: { 'Content-Type
 export const query = (path, params) => path + '?' + new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null));
 export const errorMessage = (error) => error.message === 'Request failed.' ? 'Unable to save changes. Try again.' : error.message || 'Unable to complete request.';
 
+export function useManagementRequest() {
+  const {request}=useAuth();
+  const {preview}=useOutletContext();
+  return preview ? previewRequest : request;
+}
+
 export function useManagementFeed(path, version = 0) {
-  const { request } = useAuth();
+  const request = useManagementRequest();
   const [state, setState] = useState({ loading: true, data: null, error: '' });
   useEffect(() => {
     if (!path) return;
@@ -26,7 +33,7 @@ export function useManagementFeed(path, version = 0) {
 }
 
 export function useManagementActions() {
-  const { request } = useAuth();
+  const request = useManagementRequest();
   const { publish, scope, role, invalidate } = useIslandActivities();
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState(null);
@@ -51,8 +58,9 @@ export function useManagementActions() {
 }
 
 export function Heading({ base, title, subtitle, action }) {
+  const {preview}=useOutletContext();
   return <><Link className="text-link" to={base}><ArrowLeft size={17} /> Dashboard</Link>
-    <div className="management-heading"><div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>{action}</div></>;
+    <div className="management-heading"><div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>{action}</div>{preview && <p className="management-notice">Design preview · Fictional sample records only. Changes reset when refreshed. Do not enter real credentials.</p>}</>;
 }
 
 export function Notice({ feedback }) {

@@ -68,6 +68,7 @@ function AdminDetails({ base, close, startSample }) {
         </div>)}</div> : <p className="island-muted">{snapshot ? 'No departments configured.' : 'Department data unavailable.'}</p>}
       <p className="island-muted">Account activity, not attendance or live work sessions.</p>
     </section>
+    {!preview && snapshot && <section className="island-section" aria-label="Assessment milestones"><div className="island-section-title"><h3>Assessments</h3><Link to={base+'/assessments'} onClick={close}>Calendar <ChevronRight size={13}/></Link></div><p className="island-muted">{snapshot.upcoming_assessments??0} upcoming · {snapshot.due_assessments??0} due today · {snapshot.overdue_assessments??0} overdue</p></section>}
     <section className="island-section" aria-label="Alerts">
       <div className="island-section-title"><h3>Alerts</h3>{preview && <button type="button" className="island-inline-action" onClick={demonstrate}>Try sample activities</button>}</div>
       <ActivityList items={alerts} base={base} close={close} dismiss={dismiss} />
@@ -76,7 +77,7 @@ function AdminDetails({ base, close, startSample }) {
     <section className="island-section" aria-label="Quick actions">
       <h3>Quick actions</h3>
       <div className="island-quick-actions">
-        <Link to={base + '/departments'} onClick={close}>Departments <ChevronRight size={14} /></Link>
+        <Link to={base + '/interns'} onClick={close}>Interns <ChevronRight size={14} /></Link><Link to={base + '/departments'} onClick={close}>Departments <ChevronRight size={14} /></Link>
         <Link to={base + '/settings'} onClick={close}>Settings <ChevronRight size={14} /></Link>
       </div>
     </section>

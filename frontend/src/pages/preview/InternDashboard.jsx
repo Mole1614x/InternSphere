@@ -2,7 +2,7 @@ import { ArrowRight, CalendarDays, Check, Clock3, Target, ChartNoAxesColumnIncre
 import { Link, useOutletContext } from 'react-router-dom';
 import GlassCard from '../../components/ocean/GlassCard.jsx';
 import ProgressBar from '../../components/ocean/ProgressBar.jsx';
-import LiveClock from '../../components/ocean/LiveClock.jsx';
+import WorkspaceDate from '../../components/ocean/WorkspaceDate.jsx';
 import { percentage } from '../../features/workspace/progress.js';
 
 function greeting() {
@@ -21,7 +21,7 @@ export default function InternDashboard() {
           <h1>{data.name}!</h1>
           <p className="hero-meta">{data.department}<span aria-hidden="true"> · </span>Intern</p>
         </div>
-        <LiveClock />
+        <WorkspaceDate date={data.organizationDate} timezone={data.timezone} currentWeek={data.currentWeek??Math.ceil((data.internship?.currentDay||0)/7)} totalWeeks={data.totalWeeks??Math.ceil((data.internship?.totalDays||0)/7)}/>
       </header>
       <div className="dashboard-panels">
         <GlassCard className="today-panel" aria-labelledby="today-heading">
@@ -60,7 +60,8 @@ export default function InternDashboard() {
           <GlassCard as="div" className="next-detail">
             {data.next ? <><h3>{data.next.title}</h3>
             <p><CalendarDays aria-hidden="true" />{data.next.milestone}</p>
-            <p><Clock3 aria-hidden="true" />{data.next.timing}</p></> : <p className="workspace-status">Assessment scheduling is not connected yet.</p>}
+            <p><Clock3 aria-hidden="true" />{data.next.timing}</p></> : <p className="workspace-status">No outstanding assessment scheduled.</p>}
+            {data.overdueAssessments>0&&<p className="assessment-overdue-text">{data.overdueAssessments} overdue assessment(s) · View calendar</p>}
             <Link className="ocean-button" to={`${base}/assessments`}>View details <ArrowRight aria-hidden="true" size={19} /></Link>
           </GlassCard>
         </GlassCard>
