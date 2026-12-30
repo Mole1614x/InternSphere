@@ -112,3 +112,15 @@ No actual assessment execution, attendance, or work timer is implemented yet.
 
 See [Phase 2 documentation](phases/Phase-2.md) for architecture, business rules,
 API endpoints, migration details, tests and limitations.
+
+## Phase 3 — Daily task and activity management
+
+Apply migration 0005 with `alembic upgrade head`. Sign in as admin, open Tasks,
+choose an active department and eligible intern, and assign morning/evening work.
+Interns can view My Tasks, start, block with reason, resume, complete and add
+remarks. The dashboard and Dynamic Island use authenticated task summaries.
+Completed/cancelled assignments are retained; amendments are audited.
+
+See [Phase 3 documentation](phases/Phase-3.md) for schema, API, rules, diagrams,
+test evidence and Phase 4 roadmap. Run the database tests only against a
+disposable PostgreSQL database. Attendance and time tracking are not connected yet.

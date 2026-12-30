@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
-import { CalendarDays, ListTodo, Plus, ChevronDown, ChevronUp } from 'lucide-react';
+import { CalendarDays, Plus, ChevronDown, ChevronUp } from 'lucide-react';
 import GlassCard from '../../components/ocean/GlassCard.jsx';
 import ProgressBar from '../../components/ocean/ProgressBar.jsx';
 import { useIslandActivities } from '../../features/island/ActivityProvider.jsx';
@@ -118,7 +118,7 @@ export default function Tasks(){
   const [filters,setFilters]=useState(initial),[page,setPage]=useState(1),[local,setLocal]=useState(0),[form,setForm]=useState(null);
   const revision=tasks.revision+':'+local;
   const actions=useTaskActions();
-  const feed=useManagementFeed(query(path,{...filters,page,page_size:12}),revision);
+  const feed=useManagementFeed(query(path,{...Object.fromEntries(Object.entries(filters).filter(([k])=>k!=='intern_search')),page,page_size:12}),revision);
   const departments=useManagementFeed(admin?query('/api/v1/admin/departments',{page_size:100}):null,revision);
   const interns=useManagementFeed(admin?query('/api/v1/admin/interns',{department_id:filters.department_id,q:filters.intern_search,page_size:100}):null,revision);
   const reload=()=>{setLocal(v=>v+1);tasks.refresh();};

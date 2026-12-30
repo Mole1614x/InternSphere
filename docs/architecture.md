@@ -36,3 +36,15 @@ JWT authentication, forced first-password change, account status, token revocati
 ## Service probes
 
 `GET /health` checks API liveness independently of the database. `GET /ready` executes `SELECT 1` against PostgreSQL and returns HTTP 503 with a generic response if the connection cannot be established. Secrets are loaded from the environment and never included in diagnostic responses. Database readiness does not imply the schema is migrated.
+
+## Phase 3 — Tasks and events
+
+`app/models/task.py`, `app/schemas/tasks.py`, `app/services/tasks.py` and
+`app/api/v1/tasks.py` implement task assignment, guarded status transitions,
+append-only history, pagination and SQL summary counts. The backend locks a task
+row and checks the supplied version before mutation; idempotent create uses a
+unique request UUID per administrator. React's shared task snapshot provider
+polls role-specific dashboard endpoints, reconciles on focus and reconnect, and
+broadcasts invalidation only within the same role/user scope. The existing
+activity manager presents concise authorized task events and completion progress.
+See [Phase 3](../phases/Phase-3.md) for the task ER and lifecycle diagrams.
