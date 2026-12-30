@@ -259,6 +259,10 @@ test('date typography balances the greeting and compact clock retains digit spac
       await expect(clock.locator('.clock-digit')).toHaveCount(4);
       const date=page.locator('.workspace-date');
       await expect(date).toContainText('29 Dec');
+      await expect(date.locator('.workspace-date-accent')).toHaveCount(1);
+      await expect(date.locator('.workspace-date-accent')).toHaveText('2');
+      await expect(date.locator('.workspace-date-accent')).toHaveCSS('color', 'rgb(230, 0, 35)');
+      await expect(date.locator('.workspace-date-day')).not.toHaveCSS('color', 'rgb(230, 0, 35)');
       await expect(date).toContainText('2026');
       if(role==='intern')await expect(date).toContainText('Week 3 of 9');
       else await expect(date).not.toContainText('Week');
@@ -275,6 +279,23 @@ test('date typography balances the greeting and compact clock retains digit spac
       expect(geometry.overlap).toBeFalsy();
       expect(geometry.scroll).toBeLessThanOrEqual(width);
     }
+  }
+});
+
+test('date uses a single red leading digit in light and dark modes', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-01-09T09:41:00Z'));
+  for (const role of ['intern', 'admin']) {
+    await page.goto('/preview/'+role+'/settings');
+    await page.getByRole('button', {name:'Ocean Dark'}).click();
+    await page.goto('/preview/'+role);
+    const date=page.locator('.workspace-date');
+    await expect(date).toContainText('09 Jan');
+    await expect(date.locator('.workspace-date-accent')).toHaveText('0');
+    await expect(date.locator('.workspace-date-accent')).toHaveCSS('color','rgb(255, 73, 94)');
+    await page.goto('/preview/'+role+'/settings');
+    await page.getByRole('button', {name:'Ocean Light'}).click();
+    await page.goto('/preview/'+role);
+    await expect(date.locator('.workspace-date-accent')).toHaveCSS('color','rgb(230, 0, 35)');
   }
 });
 

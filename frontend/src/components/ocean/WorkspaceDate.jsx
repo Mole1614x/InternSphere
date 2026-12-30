@@ -18,9 +18,10 @@ export default function WorkspaceDate({date,timezone='Asia/Kolkata',currentWeek,
   const value=date||today;
   const parsed=new Date(value+'T00:00:00Z');
   const format=options=>new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',...options}).format(parsed);
+  const dayLabel=format({day:'2-digit',month:'short'});
   return <time className="workspace-date" dateTime={value}>
     <span className="workspace-date-weekday">{format({weekday:'long'})}</span>
-    <strong className="workspace-date-day">{format({day:'2-digit',month:'short'})}</strong>
+    <strong className="workspace-date-day"><span className="workspace-date-accent clock-accent">{dayLabel[0]}</span>{dayLabel.slice(1)}</strong>
     <span className="workspace-date-meta">{format({year:'numeric'})}{totalWeeks>0&&<>{' · '}{currentWeek>0?'Week '+currentWeek+' of '+totalWeeks:'Not started'}</>}</span>
   </time>;
 }
