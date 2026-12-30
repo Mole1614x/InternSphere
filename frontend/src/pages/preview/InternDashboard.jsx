@@ -3,6 +3,9 @@ import { Link, useOutletContext } from 'react-router-dom';
 import GlassCard from '../../components/ocean/GlassCard.jsx';
 import ProgressBar from '../../components/ocean/ProgressBar.jsx';
 import WorkspaceDate from '../../components/ocean/WorkspaceDate.jsx';
+import { useIslandActivities } from '../../features/island/ActivityProvider.jsx';
+import { useTaskActions } from '../management/taskActions.jsx';
+import { Notice } from '../management/shared.jsx';
 import { percentage } from '../../features/workspace/progress.js';
 
 function greeting() {
@@ -12,6 +15,10 @@ function greeting() {
 
 export default function InternDashboard() {
   const { data, base } = useOutletContext();
+  const {tasks}=useIslandActivities();
+  const actions=useTaskActions();
+  const todayTasks=tasks.snapshot?.today_tasks||[];
+  const counts=tasks.snapshot?.today_summary;
   const progress = data.work ? percentage(data.work.hours, data.work.target) : null;
   return (
     <>
@@ -34,12 +41,20 @@ export default function InternDashboard() {
               <div className="progress-label"><Link to={`${base}/work-hours`}>Working hours</Link><span><strong>{data.work?.hours ?? '—'}</strong> / {data.work?.target ?? 8} h</span></div>
               {data.work ? <ProgressBar value={progress} label="Daily productive working hours" /> : <p className="workspace-status">Work tracking is not connected yet.</p>}
               <ul className="today-tasks" aria-label="Today's tasks">
-                {(data.tasks || []).map((task) => <li key={task.id} className={task.status === 'Completed' ? 'task-complete' : ''}>
-                  <span className="task-mark" aria-hidden="true">{task.status === 'Completed' ? <Check size={16} /> : <Square size={21} strokeWidth={1.6} />}</span>
-                  <span>{task.title}</span><span className="sr-only">{task.status}</span>
+                {todayTasks.map(task => <li key={task.id} className={task.status === 'completed' ? 'task-complete' : ''}>
+                  <button className="task-mark today-task-button" type="button" aria-label={task.status==='completed'?'Completed: '+task.title:'Complete '+task.title}
+                    disabled={actions.busy||tasks.status!=='ready'||!['not_started','in_progress'].includes(task.status)}
+                    onClick={()=>actions.perform('/api/v1/intern/tasks/'+task.id+'/status','PATCH',{version:task.version,status:'completed'},'Task completed')}>
+                    {task.status==='completed'?<Check size={16}/>:<Square size={21} strokeWidth={1.6}/>}</button>
+                  <span>{task.title}</span><span className="sr-only">{task.status.replaceAll('_',' ')}</span>
                 </li>)}
               </ul>
-              {!data.tasks && <p className="workspace-status">Task assignments are not connected yet.</p>}
+              {tasks.status==='loading'&&<p className="workspace-status">Loading assignments…</p>}
+              {tasks.status==='stale'&&<p className="workspace-status">Task updates unavailable. <button className="text-link" onClick={tasks.refresh}>Retry</button></p>}
+              {tasks.status==='ready'&&!todayTasks.length&&<p className="workspace-status">No assignments scheduled today.</p>}
+              <Notice feedback={actions.feedback}/>
+              {counts&&<div className="progress-label"><span>Today's tasks</span><strong>{counts.completed}/{counts.total-counts.cancelled}</strong></div>}
+              {counts&&counts.total>counts.cancelled&&<ProgressBar value={counts.completion_percentage} label="Today’s task completion"/>}
               <Link className="text-link" to={`${base}/tasks`}>View tasks <ArrowRight size={16} aria-hidden="true" /></Link>
             </GlassCard>
             <div className="today-stats">

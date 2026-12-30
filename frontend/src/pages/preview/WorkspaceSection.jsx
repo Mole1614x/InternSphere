@@ -1,3 +1,4 @@
+import Tasks from '../management/Tasks.jsx';
 import Departments from '../management/Departments.jsx';
 import Interns from '../management/Interns.jsx';
 import Assessments from '../management/Assessments.jsx';
@@ -17,6 +18,7 @@ export default function WorkspaceSection() {
   const config = (role === 'intern' ? internNav : adminNav).find((item) => item.path === section);
   if (!config) return <GlassCard className="secondary-panel"><h1>Page not found</h1><Link className="text-link" to={base}>Back to dashboard</Link></GlassCard>;
 
+  if (section === 'tasks') return <Tasks />;
   if (section === 'assessments') return <Assessments />;
   if (section === 'interns' && role === 'admin') return <Interns />;
   if (section === 'departments' && role === 'admin') return <Departments />;

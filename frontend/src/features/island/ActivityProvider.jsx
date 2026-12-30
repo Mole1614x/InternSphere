@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import useTaskSnapshot from './useTaskSnapshot.js';
 import { getPreviewSummary, subscribePreview } from '../workspace/previewOrganization.js';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { internshipProgress } from '../workspace/progress.js';
@@ -79,6 +80,7 @@ function useAdminSnapshot(enabled, scope) {
 export default function ActivityProvider({ role, scope, preview, data, children }) {
   const [events, setEvents] = useState([]);
   const [online, setOnline] = useState(() => navigator.onLine);
+  const tasks = useTaskSnapshot(role, scope, preview);
   const remoteAdmin = useAdminSnapshot(role === 'admin' && !preview, scope);
   const previewSummary = useSyncExternalStore(subscribePreview,getPreviewSummary);
   const sample = role === "admin" && preview ? previewSummary : null;
@@ -127,6 +129,37 @@ export default function ActivityProvider({ role, scope, preview, data, children 
     if (dueCount) publish({scope,role,id:'assessments-due:'+reminderDay,source:'assessment',type:'warning',priority:1,
       title:dueCount+' assessments due today',tone:'amber',route:'assessments',expiresAt:Date.now()+15000,dismissible:true});
   },[dueCount,reminderDay,publish,scope,role]);
+  const seenTaskEvents = useRef(null);
+  useEffect(() => {
+    if (tasks.status !== 'ready' || !tasks.snapshot) return;
+    const {events: history, summary, today_summary, organization_date} = tasks.snapshot;
+    const key = 'intersphere-task-seen:' + scope;
+    if (seenTaskEvents.current === null) {
+      let remembered = [];
+      if (!preview) { try { remembered = JSON.parse(sessionStorage.getItem(key) || '[]'); } catch {} }
+      seenTaskEvents.current = new Set([...remembered, ...history.map(e => 'event:'+e.id)]);
+    }
+    const seen = seenTaskEvents.current;
+    const actor = Number(scope.split(':')[1]);
+    const fresh = history.filter(e => !seen.has('event:'+e.id));
+    for (const e of history) seen.add('event:'+e.id);
+    // Consolidate a batch of unseen events; compact labels never include private remarks.
+    const relevant = fresh.filter(e => e.actor_id !== actor && (role==='intern'
+      ? ['created','reassigned','edited','cancelled'].includes(e.action)
+      : e.action==='status_changed' && ['blocked','completed'].includes(e.new_status)));
+    const blocked = relevant.filter(e => e.new_status==='blocked');
+    const completed = relevant.filter(e => e.new_status==='completed');
+    const notice = role==='admin' ? blocked.length ? [blocked.length+' task(s) blocked','warning',1,'amber'] :
+      completed.length ? [completed.length+' task(s) completed','success',2,'green'] : null
+      : relevant.length ? [relevant.length===1 ? ({created:'New assignment',reassigned:'Assignment received',edited:'Assignment updated',cancelled:'Assignment cancelled'}[relevant[0].action]) : relevant.length+' assignment updates','notice',3,'neutral'] : null;
+    if(notice)publish({scope,role,id:'task-event:'+relevant[0].id,source:'tasks',title:notice[0],type:notice[1],priority:notice[2],tone:notice[3],route:'tasks',expiresAt:Date.now()+10000,dismissible:true});
+    const urgent = summary.overdue ? [summary.overdue+' overdue task(s)','overdue'] : summary.due_soon ? [summary.due_soon+' task deadline(s) approaching','due'] : null;
+    if (urgent && !preview) {
+      const id='task-'+urgent[1]+':'+organization_date;
+      if(!seen.has(id)){seen.add(id);publish({scope,role,id,source:'tasks',type:'warning',priority:1,title:urgent[0],tone:'amber',route:'tasks',expiresAt:Date.now()+12000,dismissible:true});}
+    }
+    if(!preview){try{sessionStorage.setItem(key,JSON.stringify([...seen].slice(-200)));}catch{}}
+  },[tasks.snapshot,tasks.status,scope,role,preview,publish]);
   const progress = data.internship ? internshipProgress(data.internship) : null;
   const baseline = role === 'admin'
     ? { id: 'overview', type: 'overview', priority: 4,
@@ -140,8 +173,11 @@ export default function ActivityProvider({ role, scope, preview, data, children 
         title: !online ? 'Connection lost' : 'Updates unavailable',
         description: !online ? 'Reconnect to refresh your workspace.' : 'Account counts may be out of date. Retry when connected.',
         source: 'network', startedAt: 0 }, scope, role) : null;
-  const activities = orderActivities([baseActivity, ...events, ...(connectivity ? [connectivity] : [])]);
+  const taskCounts = tasks.status === 'ready' ? (role==='intern' ? tasks.snapshot?.today_summary : tasks.snapshot?.summary) : null;
+  const taskProgress = taskCounts && taskCounts.total > taskCounts.cancelled
+    ? normalizeActivity({scope,role,id:'task-progress',type:'progress',priority:4,source:'tasks',title:role==='intern'?'Today’s task progress':'Assignment progress',compact:taskCounts.completed+'/'+(taskCounts.total-taskCounts.cancelled)+' tasks',progress:taskCounts.completion_percentage,tone:'green',route:'tasks',startedAt:1},scope,role) : null;
+  const activities = orderActivities([baseActivity, ...events, ...(taskProgress?[taskProgress]:[]), ...(connectivity ? [connectivity] : [])]);
   const value = { role, scope, preview, activities, primary: activities[0], secondary: activities[1] ?? null,
-    progress, admin, publish, dismiss, cancel, invalidate: admin.invalidate };
+    progress, admin, tasks, publish, dismiss, cancel, invalidate: admin.invalidate };
   return <ActivityContext.Provider value={value}>{children}</ActivityContext.Provider>;
 }

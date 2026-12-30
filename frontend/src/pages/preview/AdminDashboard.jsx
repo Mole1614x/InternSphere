@@ -8,8 +8,9 @@ import { percentage } from '../../features/workspace/progress.js';
 
 export default function AdminDashboard() {
   const { data, base, preview } = useOutletContext();
-  const { admin } = useIslandActivities();
+  const { admin, tasks } = useIslandActivities();
   const summary = admin.snapshot;
+  const taskSummary=tasks.snapshot?.summary;
   const departments = (summary?.departments || []).map((d) => ({ name: d.name, count: d.total_interns }));
   const total = summary?.total_interns ?? 0;
   const summaries = preview ? [
@@ -45,8 +46,12 @@ export default function AdminDashboard() {
           <Link className="text-link" to={`${base}/departments`}>View departments <ArrowRight size={16} aria-hidden="true" /></Link>
         </GlassCard>
         <GlassCard className="next-panel" aria-labelledby="action-heading">
-          <div className="panel-heading"><ListTodo aria-hidden="true" /><div><h2 id="action-heading">Needs attention</h2><p>Internship and assessment milestones.</p></div></div>
-          <div className="action-list">{!preview && summary && <p className="workspace-status">{summary.ongoing_internships??0} ongoing · {summary.upcoming_internships??0} upcoming · {summary.completed_internships??0} completed internships</p>}{(preview ? data.actions : summary ? [
+          <div className="panel-heading"><ListTodo aria-hidden="true" /><div><h2 id="action-heading">Needs attention</h2><p>Assignments and assessment milestones.</p></div></div>
+          <div className="action-list">
+          {taskSummary&&<div><div className="progress-label"><span>Task completion</span><strong>{taskSummary.completed}/{taskSummary.total-taskSummary.cancelled}</strong></div><ProgressBar value={taskSummary.completion_percentage} label="Organization task completion"/></div>}
+          {tasks.status==='stale'&&<p className="workspace-status">Task data unavailable. <button className="text-link" onClick={tasks.refresh}>Retry</button></p>}
+          {taskSummary&&<><Link className="glass-card action-row" to={base+'/tasks?status=blocked'}><div><strong>{taskSummary.blocked}</strong><span>Blocked tasks</span></div><ArrowRight size={19}/></Link><Link className="glass-card action-row" to={base+'/tasks?overdue=true'}><div><strong>{taskSummary.overdue}</strong><span>Overdue tasks</span></div><ArrowRight size={19}/></Link></>}
+{!preview && summary && <p className="workspace-status">{summary.ongoing_internships??0} ongoing · {summary.upcoming_internships??0} upcoming · {summary.completed_internships??0} completed internships</p>}{(preview ? data.actions.filter(a=>a.destination==='assessments') : summary ? [
             {title:'Upcoming assessments',count:summary.upcoming_assessments??0,destination:'assessments'},
             {title:'Assessments due today',count:summary.due_assessments??0,destination:'assessments'},
             {title:'Overdue assessments',count:summary.overdue_assessments??0,destination:'assessments'},
