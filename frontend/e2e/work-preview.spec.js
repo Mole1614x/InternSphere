@@ -62,3 +62,45 @@ test('admin preview records, filters and attendance correction',async({page})=>{
   await main.getByLabel('Search intern').fill('Alex Morgan');
   await expect(main.locator('.work-table tbody tr').first()).toBeVisible();
 });
+
+test('dashboard work summary digits stay inline and tiles remain compact at each breakpoint',async({page})=>{
+  await page.clock.install({time:new Date('2026-12-30T09:41:00Z')});
+  await page.goto('/preview/intern');
+  const stats=page.locator('.today-stats .stat-tile');
+  await expect(stats).toHaveCount(2);
+  await expect(stats.nth(0).locator('strong')).toHaveText(/^\d+(\.\d+)? h$/);
+  await expect(stats.nth(1).locator('strong')).toHaveText(/^\d+%$/);
+  for (const width of [1440, 1200, 1024, 768, 360]) {
+    await page.setViewportSize({width,height:900});
+    for(const tile of await stats.all()){
+      const metrics=await tile.evaluate(el=>{
+        const strong=el.querySelector('strong'), number=strong.querySelector('.work-number'), digit=number.querySelector('.clock-accent');
+        const rect=digit.getBoundingClientRect(), remaining=document.createRange();
+        remaining.selectNodeContents(number);
+        const digitStyle=getComputedStyle(digit), numberStyle=getComputedStyle(number), strongStyle=getComputedStyle(strong);
+        return {height:el.getBoundingClientRect().height,
+          digitDisplay:digitStyle.display,numberDisplay:numberStyle.display,
+          digitFont:digitStyle.fontSize,numberFont:numberStyle.fontSize,strongFont:strongStyle.fontSize,
+          digitColor:digitStyle.color,restColor:numberStyle.color,
+          sameLine:[...remaining.getClientRects()].every(r=>Math.abs(r.top-rect.top)<2),
+          fits:el.scrollWidth<=el.clientWidth+1};
+      });
+      expect(metrics.height).toBeLessThanOrEqual(150);
+      expect(metrics.digitDisplay).toBe('inline');
+      expect(metrics.numberDisplay).toBe('inline');
+      expect(metrics.digitFont).toBe(metrics.strongFont);
+      expect(metrics.numberFont).toBe(metrics.strongFont);
+      expect(metrics.digitColor).not.toBe(metrics.restColor);
+      expect(metrics.sameLine).toBe(true);
+      expect(metrics.fits).toBe(true);
+    }
+  }
+  await page.getByRole('button',{name:'Open navigation'}).click();
+  await page.getByRole('link',{name:'Settings',exact:true}).click();
+  await page.getByRole('button',{name:'Ocean Dark'}).click();
+  await page.setViewportSize({width:1440,height:900});
+  await page.getByRole('navigation').getByRole('link',{name:'Dashboard',exact:true}).click();
+  await expect(page.locator('.ocean-shell')).toHaveAttribute('data-theme','dark');
+  await expect(stats.first().locator('.clock-accent')).toHaveCSS('color','rgb(255, 73, 94)');
+  await expect(stats.first().locator('.clock-accent')).toHaveCSS('display','inline');
+});
