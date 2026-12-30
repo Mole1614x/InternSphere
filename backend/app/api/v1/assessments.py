@@ -1,61 +1,154 @@
-"""Read-only administrative and personal assessment calendars."""
-from datetime import date
+"""Role-scoped assessment calendar and lifecycle, with audited provider operations."""
+from datetime import date, timedelta
 from typing import Literal
 from fastapi import APIRouter, HTTPException, Query
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import joinedload
-
 from app.api.dependencies import AdminUser, DBSession, InternUser
-from app.models import AssessmentSchedule, Department, InternProfile, Role, User
+from app.models import (AssessmentSchedule as Schedule, AssessmentAttempt as Attempt,
+                        AssessmentResult as Result, AssessmentHistory as History, Department, InternProfile, Role, User)
 from app.schemas.auth import AssessmentPublic
 from app.schemas.organization import AdminAssessmentPublic, Page
-from app.services.assessments import assessment_public
+from app.schemas.assessment import DemoSubmission, ExceptionCommand, RescheduleCommand
+from app.services import assessments as svc, meriton
 from app.services.timeline import organization_today
 
-router = APIRouter(tags=["Assessment calendar"])
+router = APIRouter(tags=["Assessment management"])
+State = Literal["upcoming","due","overdue","in_progress","submitted","evaluation_pending","completed","bypassed"]
 
 
-@router.get("/intern/assessments", response_model=list[AssessmentPublic])
-def personal_calendar(intern: InternUser):
-    profile = intern.intern_profile
-    if not profile:
-        raise HTTPException(404, "Internship profile not configured.")
-    today = organization_today()
-    return [assessment_public(row, today) for row in profile.assessments]
+def base_query():
+    return (select(Schedule).join(InternProfile,InternProfile.id==Schedule.intern_profile_id)
+            .join(User,User.id==InternProfile.user_id).join(Role,Role.id==User.role_id)
+            .where(Role.code=="intern",Schedule.status!="cancelled"))
 
 
-@router.get("/admin/assessments", response_model=Page[AdminAssessmentPublic])
-def organization_calendar(admin: AdminUser, db: DBSession, department_id: int | None = None,
-                          intern_user_id: int | None = None, date_from: date | None = None,
-                          date_to: date | None = None,
-                          status: Literal["upcoming","due","overdue","completed"] | None = None,
-                          page: int = Query(1, ge=1, le=100000), page_size: int = Query(20, ge=1, le=100)):
-    if date_from and date_to and date_to < date_from:
-        raise HTTPException(422, "Date range is reversed.")
+def state_expression(today):
+    return case((Schedule.status!="scheduled",Schedule.status),
+                (Schedule.scheduled_date<today,"overdue"),(Schedule.scheduled_date==today,"due"),else_="upcoming")
+
+
+def admin_public(row,today):
+    p=row.profile
+    return dict(**svc.assessment_public(row,today),intern_user_id=p.user_id,intern_name=p.user.full_name,
+                department_id=p.department_id,department_name=p.department.name)
+
+
+def event_snapshot(db,intern_id=None):
+    stmt=(select(History.id,History.schedule_id,History.action,History.created_at,History.actor_id)
+          .join(Schedule).join(InternProfile)
+          .where(History.created_at>=svc.clock()-timedelta(days=2),History.action.in_(
+            ["launched","submitted","evaluation_pending","completed","provider_failure","rescheduled","bypassed","reconciled"])))
+    if intern_id is not None:
+        stmt=stmt.where(InternProfile.user_id==intern_id)
+    return [dict(r._mapping) for r in db.execute(stmt.order_by(History.id.desc()).limit(50))]
+
+
+@router.get("/intern/assessments",response_model=list[AssessmentPublic])
+def personal_calendar(intern: InternUser,db:DBSession):
     today=organization_today()
-    filters=[Role.code == "intern"]
-    if department_id is not None:
-        filters.append(InternProfile.department_id == department_id)
-    if intern_user_id is not None:
-        filters.append(InternProfile.user_id == intern_user_id)
-    if date_from:
-        filters.append(AssessmentSchedule.scheduled_date >= date_from)
-    if date_to:
-        filters.append(AssessmentSchedule.scheduled_date <= date_to)
-    if status == "completed":
-        filters.append(AssessmentSchedule.status == "completed")
-    elif status:
-        filters.append(AssessmentSchedule.status == "scheduled")
-        filters.append({"upcoming":AssessmentSchedule.scheduled_date > today,
-                        "due":AssessmentSchedule.scheduled_date == today,
-                        "overdue":AssessmentSchedule.scheduled_date < today}[status])
-    stmt=(select(AssessmentSchedule, User.id, User.full_name, Department.id, Department.name)
-          .join(InternProfile, InternProfile.id == AssessmentSchedule.intern_profile_id)
-          .join(User, User.id == InternProfile.user_id).join(Role, Role.id == User.role_id)
-          .join(Department, Department.id == InternProfile.department_id).where(*filters))
+    return [svc.assessment_public(r,today) for r in db.scalars(base_query().where(InternProfile.user_id==intern.id)
+            .options(*svc.load_options()).order_by(Schedule.sequence))]
+
+
+@router.get("/intern/assessments/dashboard")
+def personal_dashboard(intern:InternUser,db:DBSession):
+    today=organization_today()
+    rows=personal_calendar(intern,db)
+    ordered=sorted((r for r in rows if r["status"] not in ("completed","bypassed")),key=lambda r:(
+        0 if r["status"] in svc.ONGOING else 1 if r["days_until"]>=0 else 2,r["scheduled_date"],r["sequence"]))
+    return dict(organization_date=today,summary=svc.summary(rows),next=ordered[0] if ordered else None,
+                events=event_snapshot(db,intern.id),provider_mode=meriton.adapter().mode)
+
+
+@router.get("/admin/assessments",response_model=Page[AdminAssessmentPublic])
+def organization_calendar(admin:AdminUser,db:DBSession,department_id:int|None=None,intern_user_id:int|None=None,
+                          q:str=Query("",max_length=150),sequence:int|None=Query(None,gt=0),
+                          date_from:date|None=None,date_to:date|None=None,status:State|None=None,
+                          evaluation_status:Literal["awaiting","evaluated","not_evaluated"]|None=None,
+                          sync_status:Literal["ready","failed"]|None=None,
+                          page:int=Query(1,ge=1,le=100000),page_size:int=Query(20,ge=1,le=100)):
+    if date_from and date_to and date_to<date_from:
+        raise HTTPException(422,"Date range is reversed.")
+    today=organization_today()
+    stmt=base_query()
+    if department_id is not None: stmt=stmt.where(InternProfile.department_id==department_id)
+    if intern_user_id is not None: stmt=stmt.where(InternProfile.user_id==intern_user_id)
+    if q.strip(): stmt=stmt.where(User.full_name.icontains(q.strip(),autoescape=True))
+    if sequence is not None: stmt=stmt.where(Schedule.sequence==sequence)
+    if date_from: stmt=stmt.where(Schedule.scheduled_date>=date_from)
+    if date_to: stmt=stmt.where(Schedule.scheduled_date<=date_to)
+    if status: stmt=stmt.where(state_expression(today)==status)
+    if evaluation_status=="awaiting": stmt=stmt.where(Schedule.status.in_(["submitted","evaluation_pending"]))
+    if evaluation_status=="evaluated": stmt=stmt.where(Schedule.attempts.any(Attempt.result.has()))
+    if evaluation_status=="not_evaluated": stmt=stmt.where(~Schedule.attempts.any(Attempt.result.has()),Schedule.status.not_in(["submitted","evaluation_pending"]))
+    if sync_status: stmt=stmt.where(Schedule.attempts.any(Attempt.sync_status==sync_status))
     total=db.scalar(select(func.count()).select_from(stmt.subquery()))
-    rows=db.execute(stmt.order_by(AssessmentSchedule.scheduled_date, AssessmentSchedule.id)
-                    .offset((page-1)*page_size).limit(page_size))
-    return Page(items=[AdminAssessmentPublic(**assessment_public(row,today),
-        intern_user_id=uid,intern_name=name,department_id=did,department_name=dname)
-        for row,uid,name,did,dname in rows],total=total,page=page,page_size=page_size)
+    rows=db.scalars(stmt.options(*svc.load_options()).order_by(Schedule.scheduled_date,Schedule.id).offset((page-1)*page_size).limit(page_size))
+    return Page(items=[AdminAssessmentPublic(**admin_public(r,today)) for r in rows],total=total,page=page,page_size=page_size)
+
+
+@router.get("/admin/assessments/dashboard")
+def organization_dashboard(admin:AdminUser,db:DBSession):
+    today=organization_today()
+    expr=state_expression(today)
+    scope=base_query().with_only_columns(Schedule.id).subquery()
+    counts=dict(db.execute(select(expr,func.count()).where(Schedule.id.in_(select(scope.c.id))).group_by(expr)).all())
+    counts={state:counts.get(state,0) for state in svc.STATES}
+    applicable=sum(counts.values())-counts["bypassed"]
+    mode=meriton.adapter().mode
+    evaluated,avg,highest=db.execute(select(func.count(Result.percentage),func.avg(Result.percentage),func.max(Result.percentage))
+        .join(Attempt).where(Attempt.schedule_id.in_(select(scope.c.id)),Result.provider_mode==mode)).one()
+    failed=db.scalar(select(func.count(func.distinct(Attempt.schedule_id))).where(Attempt.schedule_id.in_(select(scope.c.id)),Attempt.sync_status=="failed"))
+    return dict(organization_date=today,provider_mode=mode,events=event_snapshot(db),
+                summary=dict(**counts,total=sum(counts.values()),applicable=applicable,
+                completion_percentage=round(100*counts["completed"]/applicable,2) if applicable else None,
+                evaluated=evaluated,average_percentage=round(float(avg),2) if avg is not None else None,
+                highest_percentage=float(highest) if highest is not None else None,score_provider=mode,sync_failed=failed))
+
+
+def details(db,row,admin=False):
+    return {**(admin_public(row,organization_today()) if admin else svc.assessment_public(row,organization_today())),
+            "attempts":[svc.attempt_public(a) for a in row.attempts],"history":svc.history_public(db,row)}
+
+
+@router.get("/intern/assessments/{schedule_id}")
+def intern_detail(schedule_id:int,intern:InternUser,db:DBSession):
+    return details(db,svc.lookup(db,schedule_id,intern))
+
+
+@router.get("/admin/assessments/{schedule_id}")
+def admin_detail(schedule_id:int,admin:AdminUser,db:DBSession):
+    return details(db,svc.lookup(db,schedule_id,admin,True),True)
+
+
+@router.post("/intern/assessments/{schedule_id}/launch")
+def launch(schedule_id:int,intern:InternUser,db:DBSession):
+    return svc.launch(db,intern,schedule_id)
+
+
+@router.post("/intern/assessments/{schedule_id}/demo-submit")
+def demo_submit(schedule_id:int,payload:DemoSubmission,intern:InternUser,db:DBSession):
+    return svc.demo_submit(db,intern,schedule_id,payload)
+
+
+@router.post("/intern/assessments/{schedule_id}/sync")
+def intern_sync(schedule_id:int,intern:InternUser,db:DBSession):
+    return svc.sync(db,intern,schedule_id)
+
+
+@router.post("/admin/assessments/{schedule_id}/sync")
+def admin_sync(schedule_id:int,admin:AdminUser,db:DBSession):
+    return svc.sync(db,admin,schedule_id,True)
+
+
+@router.post("/admin/assessments/{schedule_id}/reschedule")
+def reschedule(schedule_id:int,payload:RescheduleCommand,admin:AdminUser,db:DBSession):
+    payload.assert_confirmation()
+    return svc.exception(db,admin,schedule_id,payload,"reschedule")
+
+
+@router.post("/admin/assessments/{schedule_id}/bypass")
+def bypass(schedule_id:int,payload:ExceptionCommand,admin:AdminUser,db:DBSession):
+    payload.assert_confirmation()
+    return svc.exception(db,admin,schedule_id,payload,"bypass")

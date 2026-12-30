@@ -53,10 +53,18 @@ class AssessmentPublic(BaseModel):
     sequence: int
     milestone_day: int
     scheduled_date: date
-    status: Literal["upcoming", "due", "overdue", "completed"]
+    status: Literal["upcoming", "due", "overdue", "in_progress", "submitted", "evaluation_pending", "completed", "bypassed"]
     days_until: int
     created_at: datetime
     updated_at: datetime
+    original_scheduled_date: date | None = None
+    version: int = 1
+    attempt: dict | None = None
+    provider_mode: str = "unavailable"
+    provider_available: bool = False
+    can_launch: bool = False
+    can_sync: bool = False
+    can_exception: bool = False
 
 
 class ProfilePublic(BaseModel):
