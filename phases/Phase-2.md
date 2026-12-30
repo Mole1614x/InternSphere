@@ -171,11 +171,17 @@ Preview is separate from production. Fictional management records (no real crede
 
 ## 8. Verification
 
-- Local PostgreSQL 16.2: 65 backend tests passed (including live database integration and new timeline/organization tests), one upstream Starlette deprecation warning. Alembic upgrade, schema consistency check, downgrade to base and re-upgrade/check passed against a disposable test database only.
-- Frontend Node tests: 23 passed. Production and design-preview Vite builds passed.
-- Browser authentication: 6 passed (4 mocked, 2 real API/database).
-- Workspace browser verification: 16 of 17 passed in the first run; the remaining assertion expected an obsolete heading and was corrected. The live organization run exercised registration, calendar, password change and profile edits; subsequent selector fixes are covered by the final GitHub Actions checks. See the Phase 2 pull request for final CI results.
-- CPU-throttled diagnostic (4×, 48 frame samples): p95 83.4 ms, maximum 250 ms, four gaps over 50 ms, zero-pixel hero displacement. This is a stress observation, not a guaranteed refresh rate; frame pacing still slowed under throttling.
+All results below were observed on the Phase 2 implementation, with synthetic data and disposable databases.
+
+- PostgreSQL 16.2 local and PostgreSQL 17 CI: **65 backend tests passed**, one upstream Starlette deprecation warning. Alembic upgrade, consistency check, downgrade to base, re-upgrade and consistency check succeeded on both disposable test databases.
+- **23 frontend Node tests passed**, production and design-preview Vite builds succeeded.
+- **6 authentication browser tests passed** (4 mocked, 2 real API/database), **1 live organization browser journey passed**, **17 workspace browser tests passed**. Live journey covers department creation/edit, intern registration, persistence, calendar, first-login password rotation, refreshed profile and deactivation. Total across test suites: 112 passing tests.
+- GitHub Actions also verified live FastAPI liveness/readiness through the Vite proxy.
+- CPU-throttled diagnostic (4×) in CI: 50 frame samples, p95 66.7 ms, maximum 83.4 ms, seven gaps over 50 ms, zero-pixel hero displacement, 0.1591 s task time, 0.0065 s layout, 0.0199 s style recalculation. Local diagnostic: 48 samples, p95 83.4 ms, maximum 250 ms, four gaps over 50 ms, zero-pixel hero displacement. Stress observations only; frame pacing slowed under throttling. No guarantee of physical refresh rate.
+
+**GitHub:** [Phase 2 pull request #20](https://github.com/Mole1614x/InternSphere/pull/20), [2.7 checkpoint](https://github.com/Mole1614x/InternSphere/commit/c9d1a425432c5c9e8a3ba378d90467c9db3d99a8), [2.8 implementation checkpoint](https://github.com/Mole1614x/InternSphere/commit/43a929b40b5184b8383ee17944fb2f4ded83afdb). Successful workflows for the implementation checkpoint: [backend](https://github.com/Mole1614x/InternSphere/actions/runs/52687386527) and [frontend](https://github.com/Mole1614x/InternSphere/actions/runs/52687386403).
+
+The owner-private Phase 2 browser preview is published at the existing [Admin workspace](https://intersphere-phase-110-preview.coatedcake8.chatgpt.site/#/preview/admin) and [Intern workspace](https://intersphere-phase-110-preview.coatedcake8.chatgpt.site/#/preview/intern). It is a fictional, in-memory design preview, not the live FastAPI/PostgreSQL deployment. For actual persistence and authentication, follow the repository README.
 
 ## 9. Limitations and next roadmap
 
