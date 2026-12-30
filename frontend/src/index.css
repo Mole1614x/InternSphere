@@ -496,3 +496,81 @@ button.dynamic-island:active { transform: scale(.985); }
 .appearance-options { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
 .appearance-options button { border:1px solid var(--ocean-border); padding:9px 16px; border-radius:13px; color:var(--ocean-ink); background:rgba(130,185,205,.13); }
 .appearance-options button[aria-pressed="true"] { border-color:var(--ocean-teal); font-weight:650; }
+
+/* Phase 2: Ocean Glass management surfaces. */
+.management-page { max-width: 1180px; }
+.management-heading { display:flex; align-items:center; justify-content:space-between; gap:18px; margin-bottom:24px; flex-wrap:wrap; }
+.management-heading h1 { margin:12px 0 4px; }
+.management-heading p, .management-note { color:var(--ocean-muted); font-size:14px; }
+.management-filters, .management-fields { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); margin:0 0 20px; }
+.management-filters label,.management-fields label { display:flex; flex-direction:column; gap:6px; font-size:13px; font-weight:650; min-width:0; }
+.management-filters input,.management-filters select,.management-fields input,.management-fields select,.management-fields textarea {
+  width:100%; min-width:0; color:var(--ocean-ink); background:var(--ocean-surface); border:1px solid var(--ocean-border); border-radius:12px; padding:11px 12px; font:inherit;
+}
+.management-fields .field-wide { grid-column:1/-1; }
+.management-form { padding:24px; margin-bottom:24px; }
+.management-form h2,.management-tile h2 { font-size:20px; font-weight:700; letter-spacing:-.035em; margin:0 0 15px; }
+.department-management-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:16px; }
+.management-tile { padding:20px; display:flex; flex-direction:column; gap:12px; }
+.management-tile h2 { margin:0; overflow-wrap:anywhere; }
+.management-tile p { color:var(--ocean-muted); font-size:14px; overflow-wrap:anywhere; }
+.management-tile-head,.management-metrics,.management-actions,.management-pagination { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.management-tile-head svg { color:var(--ocean-teal); }
+.management-metrics { align-items:flex-start; justify-content:flex-start; gap:24px; }
+.management-metrics div { display:flex; flex-direction:column; gap:3px; }
+.management-metrics strong { font-size:30px; font-weight:700; color:var(--ocean-teal); line-height:1.1; }
+.management-metrics span,.management-pagination { font-size:13px; color:var(--ocean-muted); }
+.management-actions { justify-content:flex-start; margin-top:6px; }
+.management-tile .management-actions { margin-top:auto; }
+.outline-button { border:1px solid var(--ocean-border); background:var(--ocean-surface); color:var(--ocean-ink); padding:9px 14px; font-weight:600; border-radius:12px; font-size:13px; }
+.outline-button:disabled,.management-page button:disabled { opacity:.55; }
+.management-pagination { margin-top:20px; }
+.management-pagination>div { display:flex; gap:8px; }
+.management-notice { border:1px solid var(--ocean-border); background:var(--ocean-surface); color:var(--ocean-teal); padding:12px 16px; border-radius:12px; margin:0 0 14px; font-weight:600; }
+.management-error { color:#b42337; }
+[data-theme="dark"] .management-error { color:#ffb7be; }
+[data-theme="dark"] .management-page select option { background:#182c42; color:#e5f4fc; }
+.management-table { padding:8px 18px; max-width:100%; margin-bottom:20px; }
+.management-table-scroll { overflow-x:auto; }
+.management-table table { width:100%; border-collapse:collapse; text-align:left; min-width:780px; }
+.management-table th { color:var(--ocean-muted); font-size:12px; padding:14px 10px; font-weight:650; }
+.management-table td { border-top:1px solid rgba(80,132,161,.17); padding:15px 10px; font-size:13px; vertical-align:middle; }
+.management-table td strong { display:block; font-weight:650; }
+.management-table td small { display:block; color:var(--ocean-muted); max-width:220px; overflow-wrap:anywhere; margin:4px 0; font-size:12px; }
+.management-table .ocean-progress { min-width:95px; margin-top:6px; height:7px; }
+.intern-identity { display:flex; gap:10px; align-items:center; }
+.intern-avatar { display:grid; place-items:center; flex:none; border:1px solid var(--ocean-border); background:var(--ocean-surface); border-radius:50%; width:37px;height:37px; color:var(--ocean-teal); }
+.management-row-actions { display:flex; gap:8px; flex-wrap:wrap; max-width:170px; }
+.management-row-actions button { font-size:12px; }
+.date-estimate { color:var(--ocean-muted); padding:10px 14px; font-size:13px; border-radius:12px; border:1px solid var(--ocean-border); background:var(--ocean-surface); }
+.assessment-list { display:grid; gap:12px; margin-bottom:18px; }
+.assessment-card { display:flex; align-items:center; gap:14px; padding:18px; }
+.assessment-icon { display:grid; place-items:center; flex:none; width:44px; height:44px; border:1px solid var(--ocean-border); border-radius:15px; color:var(--ocean-teal); background:var(--ocean-surface); }
+.assessment-copy { flex:1; min-width:0; }
+.assessment-copy h2 { font-size:17px; font-weight:700; margin:0 0 5px; }
+.assessment-copy p,.assessment-state small { font-size:12px; color:var(--ocean-muted); margin:3px 0; }
+.assessment-state { display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+.assessment-overdue { background:#ffd7df; color:#9b1735; }
+.assessment-due { background:#f7e1c1; color:#864a17; }
+[data-theme="dark"] .assessment-overdue { background:#63293b; color:#ffd4df; }
+[data-theme="dark"] .assessment-due { background:#61452c; color:#ffe2ba; }
+
+/* Preserve the spacious hero; the time now lives solely in the Island. */
+.workspace-date { display:flex; flex-direction:column; align-items:flex-end; flex:none; text-align:right; align-self:flex-start; margin:7px 0 0 auto; color:var(--ocean-ink); line-height:1.12; gap:6px; white-space:nowrap; }
+.workspace-date-weekday { font-size:clamp(15px,1.7vw,25px); font-weight:600; color:var(--ocean-muted); }
+.workspace-date-day { font-size:clamp(40px,5.5vw,84px); font-weight:750; letter-spacing:-.065em; }
+.workspace-date-meta { font-size:clamp(13px,1.35vw,19px); color:var(--ocean-muted); font-weight:500; }
+.island-clock { display:inline-flex; align-items:baseline; gap:.14em; line-height:1.15; }
+.island-clock .clock-value { display:inline-flex; align-items:baseline; gap:.035em; }
+.island-clock .clock-colon { padding-inline:.035em; }
+.island-clock .clock-digit { animation:none; }
+.assessment-overdue-text { color:#a4243c!important; font-size:13px!important; }
+[data-theme="dark"] .assessment-overdue-text { color:#ffb7be!important; }
+@media(max-width:640px) {
+  .workspace-date { gap:4px; }
+  .workspace-date-day { font-size:clamp(34px,10vw,49px); }
+  .workspace-date-weekday { font-size:14px; }
+  .workspace-date-meta { font-size:12px; }
+  /* Clear transient notices from the greeting on narrow screens without layout shifts. */
+  .workspace-top { min-height:88px; }
+}

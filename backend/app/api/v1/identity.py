@@ -5,9 +5,11 @@ from fastapi import APIRouter, HTTPException, Path, Response, status
 from sqlalchemy import and_, func, select
 
 from app.api.dependencies import AdminUser, DBSession, InternUser
-from app.models import Department, InternProfile, Role, User
+from app.models import AssessmentSchedule, Department, InternProfile, Role, User
 from app.schemas.auth import AdminSummary, DepartmentAccountSummary, ProfilePublic, ResetPasswordRequest
 from app.services.auth import serialize_profile, set_password
+from app.services.timeline import organization_today
+from app.core.config import get_settings
 from app.core.security import verify_password
 
 router = APIRouter(tags=["Role-scoped identity"])
@@ -33,10 +35,24 @@ def admin_summary(admin: AdminUser, db: DBSession) -> AdminSummary:
         .group_by(Department.id, Department.code, Department.name, Department.is_active)
         .order_by(Department.name, Department.id)
     ).mappings()
+    today = organization_today()
+    upcoming, ongoing, completed = db.execute(select(
+        func.count().filter(InternProfile.joining_date > today),
+        func.count().filter(and_(InternProfile.joining_date <= today, InternProfile.end_date >= today)),
+        func.count().filter(InternProfile.end_date < today),
+    ).select_from(InternProfile).join(User).join(Role).where(Role.code == "intern")).one()
+    assessment_upcoming, due, overdue = db.execute(select(
+        func.count().filter(AssessmentSchedule.scheduled_date > today),
+        func.count().filter(AssessmentSchedule.scheduled_date == today),
+        func.count().filter(AssessmentSchedule.scheduled_date < today),
+    ).select_from(AssessmentSchedule).join(InternProfile).join(User).join(Role).where(
+        Role.code == "intern", AssessmentSchedule.status == "scheduled")).one()
     return AdminSummary(
         total_interns=total, active_interns=active, inactive_interns=total-active,
         departments=[DepartmentAccountSummary(**row) for row in rows],
-        as_of=datetime.now(timezone.utc),
+        as_of=datetime.now(timezone.utc), organization_date=today, organization_timezone=get_settings().organization_timezone,
+        upcoming_internships=upcoming, ongoing_internships=ongoing, completed_internships=completed,
+        upcoming_assessments=assessment_upcoming, due_assessments=due, overdue_assessments=overdue,
     )
 
 

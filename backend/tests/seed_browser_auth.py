@@ -8,6 +8,7 @@ from sqlalchemy import select
 from app.core.config import get_settings
 from app.core.security import hash_password
 from app.db.connection import get_session_factory
+from app.services.assessments import reconcile_schedule
 from app.models import Department, InternProfile, InternshipDuration, Role, User
 
 
@@ -30,8 +31,10 @@ def main():
                 department = db.scalar(select(Department.id).where(Department.code == "artificial_intelligence"))
                 duration = db.scalar(select(InternshipDuration.id).where(InternshipDuration.code == "60_days"))
                 start = datetime.now(ZoneInfo(settings.organization_timezone)).date() - timedelta(days=20)
-                db.add(InternProfile(user_id=user.id, department_id=department, duration_id=duration,
-                                     joining_date=start, end_date=start + timedelta(days=59)))
+                profile=InternProfile(user_id=user.id, department_id=department, duration_id=duration,
+                                     joining_date=start, end_date=start + timedelta(days=59))
+                reconcile_schedule(profile,start,start+timedelta(days=59),start+timedelta(days=20))
+                db.add(profile)
         db.commit()
 
 

@@ -1,6 +1,5 @@
 """Auth business operations and safe identity serialization."""
-from datetime import date, datetime
-from zoneinfo import ZoneInfo
+from datetime import date
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -9,6 +8,8 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.core.security import create_access_token, dummy_password_hash, hash_password, verify_password
 from app.models import Role, User, InternProfile
+from app.services.timeline import organization_today, timeline
+from app.services.assessments import next_assessment
 from app.schemas.auth import AdminCreateRequest, DepartmentPublic, ProfilePublic, TokenResponse, UserPublic
 
 
@@ -25,17 +26,12 @@ def normalize_email(email: str) -> str:
 
 
 def calendar_progress(joining_date: date, end_date: date, today: date) -> dict[str, int]:
-    total = (end_date - joining_date).days + 1
-    if total < 1:
-        raise ValueError("Internship end date precedes joining date.")
-    elapsed = (today - joining_date).days
-    completed = max(0, min(total, elapsed))
-    return {"total_days": total, "current_day": max(0, min(total, elapsed + 1)),
-            "completed_days": completed, "remaining_days": total - completed}
+    computed = timeline(joining_date, end_date, today)
+    return {key: computed[key] for key in ("total_days", "current_day", "completed_days", "remaining_days")}
 
 
 def serialize_profile(profile: InternProfile, *, today: date | None = None) -> ProfilePublic:
-    as_of = today or datetime.now(ZoneInfo(get_settings().organization_timezone)).date()
+    as_of = today or organization_today()
     return ProfilePublic(
         id=profile.id,
         department=DepartmentPublic(id=profile.department.id, code=profile.department.code,
@@ -44,7 +40,11 @@ def serialize_profile(profile: InternProfile, *, today: date | None = None) -> P
         joining_date=profile.joining_date,
         end_date=profile.end_date,
         as_of_date=as_of,
-        **calendar_progress(profile.joining_date, profile.end_date, as_of),
+        duration_id=profile.duration_id, custom_duration_days=profile.custom_duration_days,
+        next_assessment=next_assessment(profile, as_of),
+        overdue_assessment_count=sum(row.status == "scheduled" and row.scheduled_date < as_of for row in profile.assessments),
+        organization_timezone=get_settings().organization_timezone,
+        **timeline(profile.joining_date, profile.end_date, as_of),
     )
 
 

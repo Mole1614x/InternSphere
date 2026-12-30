@@ -94,3 +94,21 @@ the frontend. Browser tests: see the frontend README for the separate production
 See [authentication](docs/authentication.md), [architecture notes](docs/architecture.md) and [database design](docs/database.md) for module boundaries, the ER diagram and migration workflow.
 
 Only synthetic demonstration data will be committed. Keep secrets, real intern records, private project files and credentials out of the repository.
+
+## Phase 2 — Department and internship management
+
+The authenticated admin workspace now provides Department and Intern management,
+secure onboarding, account lifecycle, backend-calculated internship dates and
+the generated assessment calendar. The intern workspace displays its own
+timeline and calendar. The Dynamic Island receives supported organization
+events; time stays in the compact pill and the hero displays calendar date.
+
+Run the **existing** installation instructions with `alembic upgrade head` to
+apply migrations 0003 and 0004. Create the first admin using the existing CLI;
+use the Admin → Departments / Interns pages to register an intern with a
+temporary password. Sign in as that intern and change the temporary password.
+Calendar milestones appear automatically, independently of Meriton AI.
+No actual assessment execution, attendance, or work timer is implemented yet.
+
+See [Phase 2 documentation](phases/Phase-2.md) for architecture, business rules,
+API endpoints, migration details, tests and limitations.

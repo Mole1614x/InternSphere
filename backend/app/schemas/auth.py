@@ -48,6 +48,17 @@ class DepartmentPublic(BaseModel):
     name: str
 
 
+class AssessmentPublic(BaseModel):
+    id: int
+    sequence: int
+    milestone_day: int
+    scheduled_date: date
+    status: Literal["upcoming", "due", "overdue", "completed"]
+    days_until: int
+    created_at: datetime
+    updated_at: datetime
+
+
 class ProfilePublic(BaseModel):
     id: int
     department: DepartmentPublic
@@ -59,6 +70,15 @@ class ProfilePublic(BaseModel):
     completed_days: int
     remaining_days: int
     as_of_date: date
+    duration_id: int
+    custom_duration_days: int | None
+    progress_percentage: float
+    current_week: int
+    total_weeks: int
+    internship_status: Literal["upcoming", "ongoing", "completed"]
+    next_assessment: AssessmentPublic | None = None
+    overdue_assessment_count: int = 0
+    organization_timezone: str = "Asia/Kolkata"
 
 
 class UserPublic(BaseModel):
@@ -95,3 +115,11 @@ class AdminSummary(BaseModel):
     inactive_interns: int = Field(ge=0)
     departments: list[DepartmentAccountSummary]
     as_of: datetime
+    organization_date: date | None = None
+    organization_timezone: str = "Asia/Kolkata"
+    upcoming_internships: int = 0
+    ongoing_internships: int = 0
+    completed_internships: int = 0
+    upcoming_assessments: int = 0
+    due_assessments: int = 0
+    overdue_assessments: int = 0

@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ArrowLeftRight, Menu, X, LogOut } from 'lucide-react';
 import { useAuth } from '../../features/auth/AuthProvider.jsx';
 import DynamicIsland from './DynamicIsland.jsx';
+import { nextDisplay } from '../../pages/management/Assessments.jsx';
 import ActivityProvider from '../../features/island/ActivityProvider.jsx';
 import { internNav, adminNav } from '../../features/workspace/navigation.js';
 import { internPreview, adminPreview } from '../../features/workspace/previewData.js';
@@ -86,7 +87,9 @@ export default function WorkspaceLayout({ role, preview = false }) {
   const data = preview ? (role === 'intern' ? internPreview : adminPreview) : {
     name: user.full_name, department: profile?.department?.name || 'Department not assigned',
     internship: profile ? { currentDay: profile.current_day, completedDays: profile.completed_days, totalDays: profile.total_days } : null,
-    work: null, tasks: null, next: null, user,
+    work: null, tasks: null, next: nextDisplay(profile?.next_assessment), user,
+    organizationDate: profile?.as_of_date, timezone:profile?.organization_timezone,
+    currentWeek: profile?.current_week, totalWeeks: profile?.total_weeks, overdueAssessments:profile?.overdue_assessment_count||0,
   };
   const scope = preview ? 'preview:' + role : role + ':' + user.id;
   return <ActivityProvider key={scope} role={role} scope={scope} preview={preview} data={data}>

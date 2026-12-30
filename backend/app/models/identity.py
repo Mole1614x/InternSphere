@@ -2,10 +2,14 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.models.assessment import AssessmentSchedule
 
 from sqlalchemy import (
     Boolean, CheckConstraint, Date, DateTime, ForeignKey, Identity,
-    Integer, String, Text, func, text, true,
+    Integer, String, Text, Index, func, text, true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -34,6 +38,10 @@ class Role(Base):
 
 class Department(TimestampMixin, Base):
     __tablename__ = "departments"
+    __table_args__ = (
+        CheckConstraint("name = regexp_replace(btrim(name), '[[:space:]]+', ' ', 'g') AND length(name) > 0",
+                        name="normalized_name"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
     code: Mapped[str] = mapped_column(String(40), unique=True, nullable=False)
@@ -44,6 +52,9 @@ class Department(TimestampMixin, Base):
     interns: Mapped[list[InternProfile]] = relationship(
         back_populates="department", passive_deletes="all"
     )
+
+
+Index("uq_departments_name_ci", func.lower(Department.name), unique=True)
 
 
 class InternshipDuration(Base):
@@ -126,3 +137,5 @@ class InternProfile(TimestampMixin, Base):
     user: Mapped[User] = relationship(back_populates="intern_profile")
     department: Mapped[Department] = relationship(back_populates="interns")
     duration: Mapped[InternshipDuration] = relationship(back_populates="interns")
+
+    assessments: Mapped[list[AssessmentSchedule]] = relationship(back_populates="profile", cascade="all, delete-orphan", order_by="AssessmentSchedule.sequence")

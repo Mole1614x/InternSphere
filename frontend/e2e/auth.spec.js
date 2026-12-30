@@ -34,6 +34,8 @@ async function mockAuth(page, role, first = false, control = {}) {
         departments: [{ id: 1, code: 'ai', name: 'Artificial Intelligence', is_active: true, total_interns: 7, active_interns: active }],
         as_of: '2026-12-29T12:00:00Z' });
     }
+    if (path.endsWith('/admin/departments/1')) return respond(200,{id:1,name:'Artificial Intelligence',code:'ai',is_active:true,
+      total_interns:7,active_interns:control.active??5,description:null});
     return respond(404, {});
   });
 }
@@ -110,7 +112,7 @@ test('admin snapshot is shared across routes and reconciles after API failure', 
   await expect(panel).toContainText('Artificial Intelligence');
   await expect(panel.getByRole('button', { name: 'Try sample activities' })).toHaveCount(0);
   await panel.getByRole('link', { name: 'Artificial Intelligence' }).click();
-  await expect(page.locator('main .detail-list li')).toContainText('5 enabled accounts');
+  await expect(page.locator('main .management-tile')).toContainText('5Active accounts');
   expect(control.requests).toBeLessThanOrEqual(2); // React dev Strict Mode may mount twice.
   control.fail = true;
   await primary.click();
@@ -121,5 +123,5 @@ test('admin snapshot is shared across routes and reconciles after API failure', 
   control.active = 6;
   await panel.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(page.getByRole('button', { name: '6 active accounts', exact: true })).toBeVisible();
-  await expect(page.locator('main .detail-list li')).toContainText('6 enabled accounts');
+  await expect(page.locator('main .management-tile')).toContainText('6Active accounts');
 });
