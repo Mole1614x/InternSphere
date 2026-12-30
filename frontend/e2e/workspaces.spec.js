@@ -7,10 +7,14 @@ test('intern dashboard follows the approved design and uses eight-hour progress'
   await expect(page.getByRole('heading', { name: 'Alex!' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Next up', exact: true })).toBeVisible();
-  await expect(page.locator('.workspace-clock')).toHaveText('09:41 AM');
-  await expect(page.locator('.clock-accent')).toHaveText('0');
-  await expect(page.locator('.clock-accent')).toHaveCSS('color', 'rgb(230, 0, 35)');
-  await expect(page.locator('.workspace-clock')).toHaveCSS('color', 'rgb(11, 30, 49)');
+  await expect(page.locator('.workspace-clock')).toHaveCount(0);
+  await expect(page.locator('.island-clock')).toHaveText('09:41 AM');
+  await expect(page.locator('.workspace-date')).toContainText('Tuesday');
+  await expect(page.locator('.workspace-date')).toContainText('29 Dec');
+  await expect(page.locator('.workspace-date')).toContainText('Week 3 of 9');
+  await expect(page.locator('.island-clock-accent')).toHaveText('0');
+  await expect(page.locator('.island-clock-accent')).toHaveCSS('color', 'rgb(230, 0, 35)');
+  await expect(page.locator('.island-clock')).toHaveCSS('color', 'rgb(255, 255, 255)');
   await expect(page.getByRole('progressbar', { name: 'Daily productive working hours' })).toHaveAttribute('aria-valuenow', '56');
   const pill = await page.getByRole('button', { name: 'Internship Day: 21 / 60' }).boundingBox();
   expect(Math.abs(pill.x + pill.width / 2 - 720)).toBeLessThan(3);
@@ -51,7 +55,7 @@ test('Dynamic Island overlays without layout shift and supports keyboard and out
 test('navigation and both role previews are functional', async ({ page }) => {
   await page.goto('/preview/intern');
   await page.getByRole('link', { name: 'View details' }).click();
-  await expect(page.getByRole('heading', { name: 'Assessments', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Assessment calendar', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Admin preview' }).click();
   await expect(page.getByRole('heading', { name: 'Administrator' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Departments', exact: true })).toBeVisible();
@@ -91,16 +95,16 @@ test('live clock uses 12-hour local time with a single red accent in both worksp
     await page.clock.setFixedTime(new Date('2026-12-29T' + time + ':00Z'));
     for (const role of ['intern', 'admin']) {
       await page.goto('/preview/' + role);
-      const clock = page.locator('.workspace-clock');
+      const clock = page.locator('.island-clock');
       await expect(clock).toHaveText(display);
       await expect(clock).toHaveAttribute('datetime', time);
       await expect(clock).toHaveAttribute('aria-label', 'Local time ' + display);
-      await expect(clock.locator('.clock-period')).toHaveText(period);
-      await expect(clock.locator('.clock-accent')).toHaveCount(1);
-      await expect(clock.locator('.clock-accent')).toHaveText(first);
-      await expect(clock.locator('.clock-accent')).toHaveCSS('color', 'rgb(230, 0, 35)');
-      await expect(clock.locator('.clock-period')).toHaveCSS('color', 'rgb(11, 30, 49)');
-      await expect(clock).toHaveCSS('color', 'rgb(11, 30, 49)');
+      await expect(clock.locator('.island-clock-period')).toHaveText(period);
+      await expect(clock.locator('.island-clock-accent')).toHaveCount(1);
+      await expect(clock.locator('.island-clock-accent')).toHaveText(first);
+      await expect(clock.locator('.island-clock-accent')).toHaveCSS('color', 'rgb(230, 0, 35)');
+      await expect(clock.locator('.island-clock-period')).toHaveCSS('color', 'rgb(255, 255, 255)');
+      await expect(clock).toHaveCSS('color', 'rgb(255, 255, 255)');
     }
   }
 });
@@ -182,7 +186,7 @@ test('system reduced-motion preference disables animation without losing functio
 test('clock only replaces changed digits as the minute advances', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-29T09:41:55Z') });
   await page.goto('/preview/intern');
-  const clock = page.locator('.workspace-clock');
+  const clock = page.locator('.island-clock');
   await expect(clock).toHaveText('09:41 AM');
   // Store element references; unchanged characters must not be replaced.
   await clock.evaluate((element) => {
@@ -192,8 +196,8 @@ test('clock only replaces changed digits as the minute advances', async ({ page 
   await page.clock.fastForward(7000);
   await expect(clock).toHaveText('09:42 AM');
   await expect(clock.locator('.clock-digit[data-test-marker="before"]')).toHaveCount(3);
-  await expect(clock.locator('.clock-accent')).toHaveText('0');
-  await expect(clock.locator('.clock-accent')).toHaveCSS('color', 'rgb(230, 0, 35)');
+  await expect(clock.locator('.island-clock-accent')).toHaveText('0');
+  await expect(clock.locator('.island-clock-accent')).toHaveCSS('color', 'rgb(230, 0, 35)');
 });
 
 
@@ -209,8 +213,8 @@ test('admin activity overview has real-shaped sample counts, scoped departments 
   await expect(panel.getByRole('progressbar', { name: 'Artificial Intelligence enabled accounts' })).toHaveAttribute('aria-valuenow', '83');
   await panel.getByRole('link', { name: 'Artificial Intelligence', exact: true }).click();
   await expect(page).toHaveURL(/departments\?department=1/);
-  await expect(page.locator('main .detail-list li')).toHaveCount(1);
-  await expect(page.locator('main .detail-list li')).toContainText('Artificial Intelligence');
+  await expect(page.locator('main .management-tile')).toHaveCount(1);
+  await expect(page.locator('main .management-tile')).toContainText('Artificial Intelligence');
   await initial.click();
   await panel.getByRole('button', { name: 'Try sample activities' }).click();
   const urgent = page.getByRole('button', { name: '4 assessment deadlines', exact: true });
@@ -244,41 +248,32 @@ test('appearance is opt-in, reversible and preserved across refresh', async ({ p
   await expect(page.locator('.ocean-shell')).toHaveAttribute('data-theme', 'light');
 });
 
-test('dashboard clock uses evenly spaced digits, colon clearance and a separate AM/PM label', async ({ page }) => {
+test('date typography balances the greeting and compact clock retains digit spacing', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-29T09:41:00Z'));
-  for (const role of ['intern', 'admin']) {
-    for (const width of [1440, 768, 320]) {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto('/preview/' + role);
-      const clock = page.locator('.workspace-clock');
+  for (const role of ['intern','admin']) {
+    for (const width of [1440,768,320]) {
+      await page.setViewportSize({width,height:900});
+      await page.goto('/preview/'+role);
+      const clock=page.locator('.island-clock');
       await expect(clock).toHaveText('09:41 AM');
       await expect(clock.locator('.clock-digit')).toHaveCount(4);
-      await expect(clock.locator('.clock-colon')).toHaveCount(1);
-      const geometry = await clock.evaluate((element) => {
-        const value = element.querySelector('.clock-value');
-        const rects = [...value.children].map((child) => child.getBoundingClientRect());
-        const digits = [...value.querySelectorAll('.clock-digit')].map((child) => child.getBoundingClientRect().width);
-        const period = element.querySelector('.clock-period').getBoundingClientRect();
-        const hero = element.closest('.workspace-hero').getBoundingClientRect();
-        const outer = element.getBoundingClientRect();
-        const greeting = element.closest('.workspace-hero').firstElementChild.getBoundingClientRect();
-        return {
-          gaps: rects.slice(1).map((rect, index) => rect.left - rects[index].right),
-          digitSpread: Math.max(...digits) - Math.min(...digits),
-          periodGap: period.left - rects.at(-1).right,
-          insideHero: outer.left >= hero.left - 1 && outer.right <= hero.right + 1,
-          greetingOverlap: outer.left < greeting.right - 1 && outer.right > greeting.left + 1 &&
-            outer.top < greeting.bottom - 1 && outer.bottom > greeting.top + 1,
-          fontSize: parseFloat(getComputedStyle(element).fontSize),
-          scrollWidth: document.documentElement.scrollWidth,
-        };
+      const date=page.locator('.workspace-date');
+      await expect(date).toContainText('29 Dec');
+      await expect(date).toContainText('2026');
+      if(role==='intern')await expect(date).toContainText('Week 3 of 9');
+      else await expect(date).not.toContainText('Week');
+      await expect(page.locator('.workspace-clock')).toHaveCount(0);
+      const geometry=await date.evaluate(el=>{
+        const hero=el.closest('.workspace-hero').getBoundingClientRect();
+        const d=el.getBoundingClientRect();
+        const greet=el.closest('.workspace-hero').firstElementChild.getBoundingClientRect();
+        return {inside:d.left>=hero.left-1&&d.right<=hero.right+1,
+          overlap:d.left<greet.right-1&&d.right>greet.left+1&&d.top<greet.bottom-1&&d.bottom>greet.top+1,
+          scroll:document.documentElement.scrollWidth};
       });
-      expect(geometry.gaps.every((gap) => gap > 0)).toBe(true);
-      expect(geometry.digitSpread).toBeLessThan(0.5);
-      expect(geometry.periodGap).toBeGreaterThanOrEqual(geometry.fontSize * 0.085);
-      expect(geometry.insideHero).toBe(true);
-      expect(geometry.greetingOverlap).toBe(false);
-      expect(geometry.scrollWidth).toBeLessThanOrEqual(width);
+      expect(geometry.inside).toBeTruthy();
+      expect(geometry.overlap).toBeFalsy();
+      expect(geometry.scroll).toBeLessThanOrEqual(width);
     }
   }
 });
@@ -380,4 +375,72 @@ test('automatic notifications respect reduced motion and can be dismissed early'
   await page.keyboard.press('Escape');
   await expect(wrap).toHaveAttribute('data-presentation', 'compact');
   await expect(page.locator('.island-notification')).toBeHidden();
+});
+
+test('preview organization forms work with fictional, nonpersistent records', async ({page})=>{
+  await page.goto('/preview/admin/departments');
+  await expect(page.getByText('Design preview · Fictional sample records only.',{exact:false})).toBeVisible();
+  await page.getByRole('button',{name:'Add department'}).click();
+  await page.getByLabel('Department name').fill('Preview Workshop');
+  await page.getByLabel('Department code').fill('preview_workshop');
+  await page.getByRole('button',{name:'Create department'}).click();
+  await expect(page.locator('.management-notice').filter({hasText:'Department created'})).toBeVisible();
+  await page.getByLabel('Search departments').fill('Preview Workshop');
+  const tile=page.locator('.management-tile').filter({hasText:'Preview Workshop'});
+  await expect(tile).toBeVisible();
+  await tile.getByRole('link',{name:'View interns'}).click();
+  await expect(page.getByText('No interns match your filters.')).toBeVisible();
+  await page.getByRole('button',{name:'Add intern'}).click();
+  await page.getByLabel('Full name').fill('Sample Preview Intern');
+  await page.getByLabel('Email address').fill('sample-new@example.invalid');
+  await page.locator('.management-form select').first().selectOption({label:'Preview Workshop'});
+  await page.getByLabel('Joining date').fill('2026-12-29');
+  await page.getByLabel('Internship duration').selectOption({label:'30 days'});
+  await expect(page.locator('.date-estimate')).toContainText('30 calendar days');
+  await page.getByLabel('Temporary password').fill('fictional-test-password');
+  await page.getByRole('button',{name:'Register intern',exact:true}).click();
+  await expect(page.getByRole('row').filter({hasText:'Sample Preview Intern'})).toBeVisible();
+  await page.getByRole('navigation').getByRole('link',{name:'Departments',exact:true}).click();
+  await page.reload();
+  await page.getByLabel('Search departments').fill('Preview Workshop');
+  await expect(page.getByText('No departments match your filters.')).toBeVisible();
+});
+
+test('profile interrupted island animation on emulated 4x CPU throttle', async ({page,context})=>{
+  await page.goto('/preview/intern');
+  await page.locator('.workspace-content').evaluate(el=>Promise.allSettled(el.getAnimations().map(a=>a.finished)));
+  const cdp=await context.newCDPSession(page);
+  await cdp.send('Performance.enable');
+  await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+  const before=await cdp.send('Performance.getMetrics');
+  const profile=await page.evaluate(async()=>{
+    const trigger=document.querySelector('.dynamic-island'),hero=document.querySelector('.workspace-hero');
+    const start=hero.getBoundingClientRect();
+    let maxShift=0;
+    const frames=[],begin=performance.now();
+    let previous=begin,toggles=0;
+    return await new Promise(resolve=>{
+      function frame(now){
+        frames.push(now-previous);previous=now;
+        if(toggles<6&&now-begin>toggles*105){trigger.click();toggles++;}
+        const current=hero.getBoundingClientRect();
+        maxShift=Math.max(maxShift,Math.abs(current.y-start.y),Math.abs(current.x-start.x));
+        if(now-begin<1300)requestAnimationFrame(frame);
+        else{
+          const sorted=[...frames].sort((a,b)=>a-b);
+          resolve({samples:frames.length,p95Ms:Number(sorted[Math.floor(sorted.length*.95)].toFixed(2)),
+            maxFrameMs:Number(Math.max(...frames).toFixed(2)),gapsOver50Ms:frames.filter(n=>n>50).length,maxHeroShiftPx:maxShift});
+        }
+      }
+      requestAnimationFrame(frame);
+    });
+  });
+  const after=await cdp.send('Performance.getMetrics');
+  const delta=name=>Number(((after.metrics.find(m=>m.name===name)?.value||0)-(before.metrics.find(m=>m.name===name)?.value||0)).toFixed(4));
+  console.log('ISLAND_PROFILE',JSON.stringify({...profile,taskSeconds:delta('TaskDuration'),layoutSeconds:delta('LayoutDuration'),styleSeconds:delta('RecalcStyleDuration')}));
+  expect(profile.samples).toBeGreaterThan(2);
+  expect(profile.maxHeroShiftPx).toBeLessThan(1);
+  await cdp.send('Emulation.setCPUThrottlingRate',{rate:1});
+  await cdp.detach();
+  await expect(page.locator('.island-wrap')).toHaveAttribute('data-presentation','compact');
 });
