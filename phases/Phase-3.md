@@ -155,13 +155,21 @@ Motion uses existing spring-like measured-width CSS, short opacity/transform fad
 
 ## 9. Verification and deployment
 
-Local disposable PostgreSQL 16.2: migration 0005 applied and Alembic schema check passed; 70 pytest tests passed (one upstream Starlette deprecation warning). Node: 23 existing tests passed. Production and design-preview builds passed. Browser and GitHub CI verification are recorded after the final run; this section does not claim a passing CI run until observed.
+The Phase 3 implementation checkpoint was verified using synthetic records and disposable test databases.
 
-Preview is an owner-private design demonstration using fictional in-memory records, intentionally reset on refresh. Real FastAPI/PostgreSQL persistence is tested separately. No secrets or real intern data in preview.
+- **71 backend pytest tests passed** in GitHub Actions (PostgreSQL 17; one upstream Starlette deprecation warning). All migrations upgraded, Alembic consistency check passed, downgrade to base and re-upgrade succeeded, and the final consistency check passed. Local PostgreSQL 16.2 passed the 70-test suite before the additional timezone-boundary test; local browser setup also performed downgrade and re-upgrade.
+- **24 frontend Node tests passed**, production and design-preview Vite builds succeeded.
+- **28 browser tests passed**: 6 authentication, 1 live organization journey, 1 live task journey, 20 workspace/preview tests. The live task test covers morning/evening assignment, intern start/block/resume/complete, administrator review and real blocker alert, history, dashboard completion, refresh persistence, cancellation. Preview tests cover mobile and role-switch fixture assignment/editing. GitHub Actions also verified real FastAPI liveness/readiness through the Vite proxy.
+- Total: **123 passing tests** across the three suites. Local browser tests also passed in the corresponding runs.
+- CI 4× CPU-throttled diagnostic: 49 frame samples, p95 83.3 ms, maximum 83.4 ms, eight gaps over 50 ms, zero-pixel hero displacement, 0.1198 s task time, 0 s layout, 0.0266 s style recalculation. Local diagnostic: 25 samples, p95 150 ms, max 249.91 ms, nine gaps over 50 ms, zero-pixel hero displacement. These are stress observations, not hardware refresh-rate guarantees; frame pacing slowed under CPU throttling.
+- CI references: [Backend workflow](https://github.com/Mole1614x/InternSphere/actions/runs/52696118240), [Frontend workflow](https://github.com/Mole1614x/InternSphere/actions/runs/52696118236).
+- [Phase 3 pull request #22](https://github.com/Mole1614x/InternSphere/pull/22), [3.1 schema checkpoint](https://github.com/Mole1614x/InternSphere/commit/be3f602890d5733f2349984efe2a0d1e5de3dfbb), [3.2 admin/API checkpoint](https://github.com/Mole1614x/InternSphere/commit/4d1d10504150afb5792698d2c2f36ce3d79b6f26), [3.3–3.7 connected workspaces checkpoint](https://github.com/Mole1614x/InternSphere/commit/db7f73a9d2f574d6ac10aa40517ab5efe655372d), [verified 3.8 implementation checkpoint](https://github.com/Mole1614x/InternSphere/commit/5f4251312d335365dfe9b46af0e11e923f21fd9a).
 
-- Admin: https://intersphere-phase-110-preview.coatedcake8.chatgpt.site/#/preview/admin
-- Intern: https://intersphere-phase-110-preview.coatedcake8.chatgpt.site/#/preview/intern
-- Feature branch: feature/phase-3-task-activity-management
+The existing owner-private **Phase 3 preview** was successfully published with the same URL and unchanged audience, version 11. It is a design demonstration using fictional in-memory records, intentionally reset on refresh. Real FastAPI/PostgreSQL persistence is verified separately by the live browser and backend tests. No secrets or real intern data in preview.
+
+- [Admin workspace](https://intersphere-phase-110-preview.coatedcake8.chatgpt.site/#/preview/admin) → Tasks → Assign Task.
+- [Intern workspace](https://intersphere-phase-110-preview.coatedcake8.chatgpt.site/#/preview/intern) → My Tasks. To test the same simulated record, switch roles using the sidebar without reloading.
+- Feature branch: `feature/phase-3-task-activity-management`.
 
 ## 10. Known limitations / remaining work
 
