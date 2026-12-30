@@ -2,6 +2,7 @@
    authentication, persistence or credentials. Never used in production routes. */
 import { adminPreview } from './previewData.js';
 import { previewWorkRequest } from './previewWork.js';
+import { previewAssessmentRequest } from './previewAssessments.js';
 import { previewTaskRequest } from './previewTasks.js';
 const enabled=import.meta.env.DEV || import.meta.env.MODE==='design-preview';
 const listeners=new Set();
@@ -63,6 +64,7 @@ export async function previewRequest(path,options={}){
   const url=new URL(path,'https://preview.invalid'),p=url.searchParams,route=url.pathname,method=options.method||'GET';
   if (/^\/api\/v1\/(admin|intern)\/tasks(?:\/|$)/.test(url.pathname)) return previewTaskRequest(path,options,previewRequest);
   if (/^\/api\/v1\/(admin|intern)\/(work|attendance)(?:\/|$)/.test(route)) return previewWorkRequest(path,options,previewRequest);
+  if (/^\/api\/v1\/(admin|intern)\/assessments(?:\/|$)/.test(route)) return previewAssessmentRequest(path,options,interns,calendar,paginated,today);
   const input=options.body?JSON.parse(options.body):{};
   // Passwords are deliberately discarded, never saved in the fixture.
   delete input.password;delete input.new_password;
@@ -95,7 +97,5 @@ export async function previewRequest(path,options={}){
     }
     return response(u);
   }
-  if(route==='/api/v1/intern/assessments')return response(calendar(interns[0]));
-  if(route==='/api/v1/admin/assessments')return response(paginated(interns.flatMap(calendar).filter(a=>match(a.department_id,p.get('department_id'))&&match(a.intern_user_id,p.get('intern_user_id'))&&match(a.status,p.get('status'))&&(!p.get('date_from')||a.scheduled_date>=p.get('date_from'))&&(!p.get('date_to')||a.scheduled_date<=p.get('date_to'))).sort((a,b)=>a.scheduled_date.localeCompare(b.scheduled_date)),p));
   throw Error('Unsupported design-preview request.');
 }

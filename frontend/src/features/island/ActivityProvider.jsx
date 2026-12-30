@@ -141,10 +141,10 @@ export default function ActivityProvider({ role, scope, preview, data, children 
       publish({scope,role,id:'assessment-event:'+e.id,source:'assessment',type:urgent?'warning':'success',priority:urgent?1:2,
         tone:urgent?'amber':'green',title:labels[e.action],route:'assessments',expiresAt:Date.now()+8000,dismissible:true});
     }
-    const urgent=summary.sync_failed?['sync',summary.sync_failed+' assessment sync failure(s)']:summary.overdue?['overdue',summary.overdue+' overdue assessment(s)']:summary.due?['due',summary.due+' assessment(s) due today']:null;
-    if(urgent&&!seen.has(urgent[0]+':'+day)){seen.add(urgent[0]+':'+day);publish({scope,role,id:'assessment-'+urgent[0]+':'+day,source:'assessment',type:'warning',priority:1,tone:'amber',title:urgent[1],route:'assessments',expiresAt:Date.now()+12000,dismissible:true});}
-    try{sessionStorage.setItem(key,JSON.stringify([...seen].slice(-200)));}catch{}
-  },[assessments.snapshot,assessments.status,scope,role,publish]);
+    const urgent=summary.sync_failed?['sync',summary.sync_failed+' assessment sync failure(s)']:summary.overdue?['overdue',summary.overdue+' overdue assessment(s)']:summary.due?['due',summary.due+' assessment(s) due today']:role==='intern'&&assessments.snapshot.next?.days_until>0&&assessments.snapshot.next.days_until<=2?['upcoming','Upcoming assessment']:null;
+    if(urgent&&!preview&&!seen.has(urgent[0]+':'+day)){seen.add(urgent[0]+':'+day);publish({scope,role,id:'assessment-'+urgent[0]+':'+day,source:'assessment',type:'warning',priority:1,tone:'amber',title:urgent[1],route:'assessments',expiresAt:Date.now()+12000,dismissible:true});}
+    if(seen.size)try{sessionStorage.setItem(key,JSON.stringify([...seen].slice(-200)));}catch{}
+  },[assessments.snapshot,assessments.status,scope,role,publish,preview]);
   const seenTaskEvents = useRef(null);
   const priorDaily = useRef(null);
   useEffect(() => {

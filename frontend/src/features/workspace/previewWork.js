@@ -75,9 +75,11 @@ export async function previewWorkRequest(path,options,organizationRequest){
     const rows=getRows([me],start,iso(d).slice(0,10));return response({month:start,organization_date:today(),items:rows,summary:summary(rows)});
   }
   if(route==='/api/v1/admin/work/summary'){
-    const rows=getRows(all,today(),today()),eligible=rows.filter(r=>r.eligible&&r.working_day&&r.attendance_status!=='on_leave');
-    return response({organization_date:today(),server_time:now().toISOString(),eligible:eligible.length,active:rows.filter(r=>r.status==='active').length,on_break:rows.filter(r=>r.status==='on_break').length,
-      not_checked_in:eligible.filter(r=>r.status==='not_checked_in').length,checked_out:eligible.filter(r=>r.status==='checked_out').length,attention:rows.filter(r=>r.requires_attention).length,
+    const rows=getRows(all,today(),today()),eligible=rows.filter(r=>r.eligible&&r.working_day&&!['on_leave','absent'].includes(r.attendance_status));
+    const open=[...records.entries()].flatMap(([key,r])=>r.sessions.filter(s=>!s.check_out).map(s=>({uid:Number(key.split(':')[0]),...publicSession(s)})));
+    const openIds=new Set(open.map(s=>s.uid)),idle=eligible.filter(r=>!openIds.has(r.intern_user_id));
+    return response({organization_date:today(),server_time:now().toISOString(),eligible:eligible.length,monitored:new Set([...eligible.map(r=>r.intern_user_id),...openIds]).size,active:open.filter(r=>r.status==='active'&&!r.requires_attention).length,on_break:open.filter(r=>r.status==='on_break'&&!r.requires_attention).length,
+      not_checked_in:idle.filter(r=>r.status==='not_checked_in').length,checked_out:idle.filter(r=>r.status==='checked_out').length,attention:open.filter(r=>r.requires_attention).length,
       targets_met:eligible.filter(r=>r.target_met).length,productive_seconds:rows.reduce((n,r)=>n+r.productive_seconds,0),attendance:summary(rows),events:events.slice(0,50)});
   }
   if(route==='/api/v1/admin/work/records'){

@@ -46,6 +46,7 @@ async function mockAuth(page, role, first = false, control = {}) {
       server_time:'2026-12-29T12:00:00Z',organization_date:'2026-12-29',
       eligible:5,active:0,on_break:0,not_checked_in:5,checked_out:0,attention:0,targets_met:0,productive_seconds:0,attendance:{absent:0},events:[]
     });
+    if (path.endsWith('/assessments/dashboard')) return respond(200, {organization_date:'2026-12-29',provider_mode:'unavailable',events:[],next:null,summary:{upcoming:0,due:0,overdue:0,in_progress:0,submitted:0,evaluation_pending:0,completed:0,bypassed:0,total:0,applicable:0,completion_percentage:null,evaluated:0,sync_failed:0,average_percentage:null,highest_percentage:null,score_provider:'unavailable'}});
     if (path.endsWith('/admin/departments/1')) return respond(200,{id:1,name:'Artificial Intelligence',code:'ai',is_active:true,
       total_interns:7,active_interns:control.active??5,description:null});
     return respond(404, {});

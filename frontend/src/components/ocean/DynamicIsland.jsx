@@ -7,6 +7,7 @@ import { activityKey } from '../../features/island/presentation.js';
 import { percentage } from '../../features/workspace/progress.js';
 import ProgressBar from './ProgressBar.jsx';
 import WorkTimer, {WorkCompactTime} from './WorkTimer.jsx';
+import { nextDisplay } from '../../pages/management/Assessments.jsx';
 import LiveClock from './LiveClock.jsx';
 
 const icons = { overview: UsersRound, internship: CalendarDays, notice: AlertTriangle,
@@ -35,7 +36,7 @@ function ActivityList({ items, base, close, dismiss }) {
 }
 
 function AdminDetails({ base, close, startSample }) {
-  const { admin, work, preview, scope, role, activities, publish, dismiss, cancel } = useIslandActivities();
+  const { admin, work, assessments, preview, scope, role, activities, publish, dismiss, cancel } = useIslandActivities();
   const snapshot = admin.snapshot;
   const alerts = activities.filter((a) => a.id !== 'overview');
   function demonstrate() {
@@ -73,7 +74,7 @@ function AdminDetails({ base, close, startSample }) {
         </div>)}</div> : <p className="island-muted">{snapshot ? 'No departments configured.' : 'Department data unavailable.'}</p>}
       <p className="island-muted">Account activity, not attendance or live work sessions.</p>
     </section>
-    {!preview && snapshot && <section className="island-section" aria-label="Assessment milestones"><div className="island-section-title"><h3>Assessments</h3><Link to={base+'/assessments'} onClick={close}>Calendar <ChevronRight size={13}/></Link></div><p className="island-muted">{snapshot.upcoming_assessments??0} upcoming · {snapshot.due_assessments??0} due today · {snapshot.overdue_assessments??0} overdue</p></section>}
+    {assessments.snapshot && <section className="island-section" aria-label="Assessment milestones"><div className="island-section-title"><h3>Assessments</h3><Link to={base+'/assessments'} onClick={close}>Calendar <ChevronRight size={13}/></Link></div><p className="island-muted">{assessments.snapshot.summary.upcoming} upcoming · {assessments.snapshot.summary.due} due today · {assessments.snapshot.summary.overdue} overdue · {assessments.snapshot.summary.evaluation_pending+assessments.snapshot.summary.submitted} awaiting evaluation</p></section>}
     <section className="island-section" aria-label="Alerts">
       <div className="island-section-title"><h3>Alerts</h3>{preview && <button type="button" className="island-inline-action" onClick={demonstrate}>Try sample activities</button>}</div>
       <ActivityList items={alerts} base={base} close={close} dismiss={dismiss} />
@@ -90,7 +91,8 @@ function AdminDetails({ base, close, startSample }) {
 }
 
 function InternDetails({ data, base, close, startSample }) {
-  const { progress, activities, dismiss, preview, scope, role, publish, cancel } = useIslandActivities();
+  const { progress, activities, assessments, dismiss, preview, scope, role, publish, cancel } = useIslandActivities();
+  const next=assessments.snapshot?nextDisplay(assessments.snapshot.next):data.next;
   function demonstrate() {
     const now = Date.now();
     startSample();
@@ -112,10 +114,10 @@ function InternDetails({ data, base, close, startSample }) {
       <div className="progress-label"><span>Internship progress</span><strong>{Math.round(progress.progress)}%</strong></div>
       <ProgressBar value={progress.progress} label="Overall internship progress" />
       <section className="island-section" aria-label="Working session"><WorkTimer base={base} compact/></section>
-      {data.next && <div className="island-next">
+      {next && <div className="island-next">
         <span>Next assessment</span>
-        <Link to={base + '/assessments'} onClick={close}>{data.next.title}</Link>
-        <small>{data.next.milestone} · {data.next.timing}</small>
+        <Link to={base + '/assessments'} onClick={close}>{next.title}</Link>
+        <small>{next.milestone} · {next.timing}</small>
       </div>}
       {!preview && <Link className="island-profile-link" to={base + '/profile'} onClick={close}>Internship profile <ChevronRight size={15} /></Link>}
     </> : <p className="island-muted">Internship profile not configured. Contact your administrator.</p>}

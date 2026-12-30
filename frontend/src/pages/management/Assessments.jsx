@@ -62,7 +62,7 @@ export default function Assessments() {
     finally{lock.current=false;setBusy(false);refresh();}
   }
   const disabled=busy||assessments.status!=='ready'||detail.loading;
-  const filter=(key,title,options)=> <label>{title}<select value={filters[key]} onChange={e=>setParam(key,e.target.value)}><option value="">All</option>{options.map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label>;
+  const filter=(key,title,options)=> <label>{title}<select aria-label={title} value={filters[key]} onChange={e=>setParam(key,e.target.value)}><option value="">All</option>{options.map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label>;
   return <section className="secondary-page management-page">
     <Heading base={base} title={isAdmin?'Assessment schedules':'Assessment calendar'} subtitle="Mandatory Meriton AI milestones at 15-day intervals."/>
     {assessments.snapshot?.provider_mode==='unavailable'&&<p className="management-notice">Meriton AI connection unavailable. Schedules and administrative exceptions are available; launching and results require an authorized provider.</p>}

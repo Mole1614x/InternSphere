@@ -25,3 +25,8 @@ test('work timer formatting is stable and snapshot validation rejects malformed 
   assert.equal(validWorkSnapshot(sample(),'intern'),true);
   assert.equal(validWorkSnapshot({...sample(),productive_seconds:-1},'intern'),false);
 });
+test('admin monitored counts cannot count abandoned sessions as idle',()=>{
+  const s={server_time:'2026-12-30T12:00:00Z',organization_date:'2026-12-30',events:[],eligible:2,monitored:2,active:0,on_break:0,not_checked_in:1,checked_out:0,attention:1,targets_met:0,productive_seconds:0};
+  assert.equal(validWorkSnapshot(s,'admin'),true);
+  assert.equal(validWorkSnapshot({...s,not_checked_in:2},'admin'),false);
+});
