@@ -68,7 +68,7 @@ function AssignmentForm({task,day,busy,save,close,revision}){
 
 function History({path,revision}){
   const [page,setPage]=useState(1),[retry,setRetry]=useState(0);
-  const feed=useManagementFeed(query(path+'/history',{page,page_size:10}),revision+':'+retry);
+  const feed=useManagementFeed(query(path+'/history',{page,page_size:10}),revision+':'+retry,true);
   return <div className="task-history"><h3>Activity history</h3><FeedState feed={feed} retry={()=>setRetry(n=>n+1)} empty="No recorded changes."/>
     <ul>{feed.data?.items.map(h=><li key={h.id}><div><strong>{label(h.action)}{h.previous_status&&h.previous_status!==h.new_status?' · '+label(h.previous_status)+' → '+label(h.new_status):''}</strong><small>{h.actor_name} · {new Date(h.created_at).toLocaleString()}</small>
       {h.remarks&&<p>{h.remarks}</p>}{h.blocker_reason&&<p>Blocker: {h.blocker_reason}</p>}{Object.keys(h.changes||{}).length>0&&<details><summary>Changed fields</summary>{Object.entries(h.changes).map(([k,v])=><p key={k}>{label(k)}: {String(v.before)} → {String(v.after)}</p>)}</details>}</div></li>)}</ul>
@@ -88,7 +88,7 @@ function StatusForm({task,busy,save,close}){
 function TaskRow({task,admin,path,revision,actions,edit,reload}){
   const [expanded,setExpanded]=useState(false),[update,setUpdate]=useState(false),[cancel,setCancel]=useState(false),[reason,setReason]=useState('');
   const {busy,perform}=actions;
-  const saved=()=>{setUpdate(false);setCancel(false);setReason('');reload();};
+  const saved=()=>{setUpdate(false);setCancel(false);setReason('');};
   return <GlassCard className="task-row">
     <div className="task-row-head"><div className="task-row-copy"><strong>{task.title}</strong><span>{admin&&task.intern_name+' · '+task.department_name+' · '}{label(task.period)} · Due {task.due_date}</span></div>
       <div className="task-row-chips"><span className={'status-chip task-priority-'+task.priority}>{label(task.priority)}</span><span className={'status-chip task-status-'+task.status}>{label(task.status)}</span>{task.overdue&&<span className="status-chip task-overdue">Overdue</span>}</div>
@@ -118,7 +118,7 @@ export default function Tasks(){
   const [filters,setFilters]=useState(initial),[page,setPage]=useState(1),[local,setLocal]=useState(0),[form,setForm]=useState(null);
   const revision=tasks.revision+':'+local;
   const actions=useTaskActions();
-  const feed=useManagementFeed(query(path,{...Object.fromEntries(Object.entries(filters).filter(([k])=>k!=='intern_search')),page,page_size:12}),revision);
+  const feed=useManagementFeed(query(path,{...Object.fromEntries(Object.entries(filters).filter(([k])=>k!=='intern_search')),page,page_size:12}),revision,true);
   const departments=useManagementFeed(admin?query('/api/v1/admin/departments',{page_size:100}):null,revision);
   const interns=useManagementFeed(admin?query('/api/v1/admin/interns',{department_id:filters.department_id,q:filters.intern_search,page_size:100}):null,revision);
   const reload=()=>{setLocal(v=>v+1);tasks.refresh();};
@@ -131,7 +131,7 @@ export default function Tasks(){
     <Notice feedback={actions.feedback}/>
     {tasks.status==='stale'&&<p className="management-note" role="status">Task totals may be out of date. <button className="text-link" onClick={reload}>Retry</button></p>}
     <Overview summary={tasks.snapshot?.summary} admin={admin}/>
-    {admin&&form&&<AssignmentForm key={form.id||'new'} task={form.id?form:null} day={tasks.snapshot?.organization_date||todayLocal()} busy={actions.busy} revision={revision} close={()=>setForm(null)} save={payload=>actions.perform(form.id?path+'/'+form.id:path,form.id?'PATCH':'POST',payload,form.id?'Assignment updated':'Task assigned',()=>{setForm(null);reload();})}/>}
+    {admin&&form&&<AssignmentForm key={form.id||'new'} task={form.id?form:null} day={tasks.snapshot?.organization_date||todayLocal()} busy={actions.busy} revision={revision} close={()=>setForm(null)} save={payload=>actions.perform(form.id?path+'/'+form.id:path,form.id?'PATCH':'POST',payload,form.id?'Assignment updated':'Task assigned',()=>{setForm(null);})}/>}
     {!admin&&<div className="task-tabs" role="group" aria-label="Task view">{[['Today','today','',''],['Upcoming','upcoming','',''],['Completed','all','completed',''],['Blocked','all','blocked',''],['Overdue','all','','true'],['All','all','','']].map(([name,view,status,overdue])=><button className="outline-button" aria-pressed={filters.view===view&&(filters.status||'')===status&&(filters.overdue||'')===overdue} key={name} onClick={()=>tab(view,status,overdue)}>{name}</button>)}</div>}
     <div className="management-filters task-filters">
       <label>Search tasks<input type="search" placeholder="Task title" value={filters.q||''} onChange={e=>set('q',e.target.value)}/></label>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { previewRequest } from '../../features/workspace/previewOrganization.js';
 import { ArrowLeft } from 'lucide-react';
@@ -15,20 +15,23 @@ export function useManagementRequest() {
   return preview ? previewRequest : request;
 }
 
-export function useManagementFeed(path, version = 0) {
+export function useManagementFeed(path, version = 0, retainOnRefresh = false) {
   const request = useManagementRequest();
   const [state, setState] = useState({ loading: true, data: null, error: '' });
+  const previousPath = useRef(null);
   useEffect(() => {
     if (!path) return;
     const controller = new AbortController();
-    setState({ loading: true, data: null, error: '' });
+    const retain = retainOnRefresh && previousPath.current === path;
+    previousPath.current = path;
+    setState(prev => ({ loading: true, data: retain ? prev.data : null, error: '' }));
     request(path, { signal: controller.signal }).then(({ data }) => {
       if (!controller.signal.aborted) setState({ loading: false, data, error: '' });
     }).catch(error => {
       if (!controller.signal.aborted) setState({ loading: false, data: null, error: errorMessage(error) });
     });
     return () => controller.abort();
-  }, [path, version, request]);
+  }, [path, version, request, retainOnRefresh]);
   return state;
 }
 

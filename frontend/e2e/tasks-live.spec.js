@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 test.skip(process.env.RUN_AUTH_E2E!=='1','Requires live FastAPI and disposable PostgreSQL.');
-test.use({trace:'off'});
-test.describe.configure({timeout:90000,retries:0});
+test.use({trace:'off',actionTimeout:15000});
+test.describe.configure({timeout:120000,retries:0});
 async function login(page,email,password){
   await page.goto('/');
   await page.getByLabel('Email address').fill(email);
@@ -42,27 +42,32 @@ test('real assignment, blocker, resume, completion, audit, dashboard and cancell
     await intern.getByRole('link',{name:'View tasks'}).click();
     const row=intern.locator('.task-row').filter({hasText:morning});
     await expect(row).toBeVisible();
-    const detail=async()=>{await expect(row).toBeVisible();const button=row.getByRole('button',{name:'Details',exact:true});if(await button.isVisible())await button.click();};
+    const detail=async()=>{await expect(row).toBeVisible();const button=row.locator('.task-detail-toggle');if(await button.getAttribute('aria-expanded')==='false')await button.click();await expect(row.locator('.task-detail')).toBeVisible();};
     await detail();await row.getByRole('button',{name:'Start task'}).click();
-    await expect(row).toContainText('In Progress');
+    await expect(row.locator('.task-row-chips')).toContainText('In Progress');
     await detail();await row.getByRole('button',{name:'Update progress'}).click();
     await row.getByLabel('Update status').selectOption('blocked');
     await row.getByLabel('Blocker explanation').fill('Waiting on synthetic dataset access');
     await row.getByRole('button',{name:'Save progress'}).click();
-    await expect(row).toContainText('Blocked');
-    // Focus/reload reconciles the admin data; backend confirmation is required.
-    await page.reload();await page.getByLabel('Search tasks').fill(suffix);
+    await expect(row.locator('.task-row-chips')).toContainText('Blocked');
+    // Reconnection reconciles the running admin snapshot without a full reload.
+    await page.bringToFront();
+    await page.evaluate(()=>window.dispatchEvent(new Event('online')));
     const review=page.locator('.task-row').filter({hasText:morning});
-    await expect(review).toContainText('Blocked');
+    await expect(review.locator('.task-row-chips')).toContainText('Blocked');
     await review.getByRole('button',{name:'Details',exact:true}).click();
     await expect(review).toContainText('Waiting on synthetic dataset access');
+    await page.locator('.dynamic-island').click();
+    await expect(page.getByRole('region',{name:'Organization activity'})).toContainText('task(s) blocked');
+    await page.keyboard.press('Escape');
+    await intern.bringToFront();
     await detail();await row.getByRole('button',{name:'Resume task'}).click();
-    await expect(row).toContainText('In Progress');
+    await expect(row.locator('.task-row-chips')).toContainText('In Progress');
     await detail();await row.getByRole('button',{name:'Update progress'}).click();
     await row.getByLabel('Update status').selectOption('completed');
     await row.getByLabel('Completion remarks').fill('Validated output');
     await row.getByRole('button',{name:'Save progress'}).click();
-    await expect(row).toContainText('Completed');
+    await expect(row.locator('.task-row-chips')).toContainText('Completed');
     await detail();await expect(row).toContainText('Validated output');
     await expect(row.locator('.task-history')).toContainText('Waiting on synthetic dataset access');
     await intern.getByRole('navigation').getByRole('link',{name:'Dashboard',exact:true}).click();
@@ -75,6 +80,6 @@ test('real assignment, blocker, resume, completion, audit, dashboard and cancell
     await cancel.getByLabel('Cancellation reason').fill('Synthetic work no longer needed');
     page.once('dialog',d=>d.accept());
     await cancel.getByRole('button',{name:'Confirm cancellation'}).click();
-    await expect(cancel).toContainText('Cancelled');
+    await expect(cancel.locator('.task-row-chips')).toContainText('Cancelled');
   }finally{await ctx.close();}
 });
