@@ -7,7 +7,7 @@ async function login(page,email,password){
   await page.getByLabel('Password',{exact:true}).fill(password);
   await page.getByRole('button',{name:'Sign in',exact:true}).click();
 }
-test('live demo attempt persists, admin reschedules and bypasses with audit',async({page,browser})=>{
+test('live demo attempt persists, admin bypasses with audit',async({page,browser})=>{
   await login(page,'browser-intern@example.com',process.env.AUTH_E2E_NEW_PASSWORD);
   await expect(page).toHaveURL(/\/intern$/);
   await page.getByRole('navigation').getByRole('link',{name:'Assessments',exact:true}).click();

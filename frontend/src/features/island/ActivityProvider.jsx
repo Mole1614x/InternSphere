@@ -134,7 +134,7 @@ export default function ActivityProvider({ role, scope, preview, data, children 
     }
     const seen=assessmentSeen.current;
     const labels={launched:'Assessment started',submitted:'Assessment submitted',evaluation_pending:'Evaluation pending',completed:'Assessment result available',provider_failure:'Assessment provider unavailable',rescheduled:'Assessment rescheduled',bypassed:'Assessment bypassed'};
-    const fresh=history.filter(e=>!seen.has('event:'+e.id)&&labels[e.action]&&Date.now()-Date.parse(e.created_at)<120000);
+    const fresh=history.filter(e=>!seen.has('event:'+e.id)&&labels[e.action]&&(Date.now()-Date.parse(e.created_at)<120000||['rescheduled','bypassed','completed','provider_failure'].includes(e.action)));
     for(const e of history)seen.add('event:'+e.id);
     for(const e of fresh.slice(0,3)){
       const urgent=['provider_failure','rescheduled','bypassed'].includes(e.action);
