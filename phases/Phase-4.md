@@ -225,12 +225,28 @@ The existing CI test workflow seeds a disposable PostgreSQL database for live
 browser flows; it runs auth, organization, tasks, and work tests against FastAPI,
 then builds the explicit design-preview mode and checks both role previews.
 
-Local check evidence during implementation: previous 71 backend tests passed
-before changes, initial six Phase 4 tests passed, and the extended PostgreSQL
-suite passed **81 tests**. Original design-preview/workspace regression **20
-browser tests** passed. Additional Phase 4 browser cases and final release
-verification are recorded below when confirmed. Both production and preview
-builds compiled.
+### Release verification (30 December 2026)
+
+- PostgreSQL: **81 backend tests passed** (71 prior tests plus 10 Phase 4 tests);
+  schema upgrade, downgrade to base, re-upgrade, and Alembic consistency check passed.
+- Frontend: **27 unit tests passed**; production and design-preview builds compiled.
+- Chromium: **31 browser tests passed** (6 auth, 1 organization, 1 tasks,
+  1 live work workflow, 20 prior preview regressions, 2 new work preview workflows).
+  Live workflow uses real FastAPI/PostgreSQL; covers check-in, refresh, cross-tab
+  reconciliation, break/resume, network recovery, check-out and audited admin correction.
+- Both GitHub Actions workflows passed on the implementation head
+  [6c81b8c](https://github.com/Mole1614x/InternSphere/commit/6c81b8c1df5edd0732cd54b57e5eafab7a0c8b9c)
+  in [PR #23](https://github.com/Mole1614x/InternSphere/pull/23).
+  The release-documentation commit reruns those checks; see the PR for final status.
+- Updated existing owner-only Site preview, version 12, with unchanged audience:
+  [intern](https://intersphere-phase-110-preview.coatedcake8.chatgpt.site/#/preview/intern)
+  and [admin](https://intersphere-phase-110-preview.coatedcake8.chatgpt.site/#/preview/admin).
+  The staged Site build was exercised in a browser (check-in, break, admin activity
+  and attendance), and publication was confirmed by Sites. The published URL
+  requires authenticated access, so a second browser smoke check against the
+  deployed URL could not be performed. The demonstration is fictional and
+  non-persistent, not a hosted production backend; its sample policy uses all days
+  to facilitate the demo, whereas PostgreSQL defaults to Monday–Friday.
 
 ## 9. Limitations and future work
 
