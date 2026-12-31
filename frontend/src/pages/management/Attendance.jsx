@@ -12,7 +12,7 @@ export function monthShift(date,amount){
 }
 export function monthEnd(date){const d=new Date(monthShift(date,1)+'T00:00:00Z');d.setUTCDate(0);return d.toISOString().slice(0,10);}
 export function AttendanceTotals({summary}){
-  return summary&&<div className="work-summary"><div><small>Attendance</small><strong><RedNumber value={summary.attendance_percentage==null?'—':summary.attendance_percentage+'%'}/></strong></div><div><small>Present</small><strong>{summary.present}</strong></div><div><small>Absent</small><strong>{summary.absent}</strong></div><div><small>On leave</small><strong>{summary.on_leave}</strong></div></div>;
+  return summary&&<div className="work-summary"><div><small>Resolved attendance</small><strong><RedNumber value={summary.attendance_percentage==null?'—':summary.attendance_percentage+'%'}/></strong></div><div><small>Present</small><strong>{summary.present}</strong></div><div><small>Absent</small><strong>{summary.absent}</strong></div><div><small>On leave</small><strong>{summary.on_leave}</strong></div></div>;
 }
 export default function Attendance(){
   const {base}=useOutletContext(),{work}=useIslandActivities();
