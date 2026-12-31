@@ -1,4 +1,6 @@
 import {expect,test} from '@playwright/test';
+import {mkdir} from 'node:fs/promises';
+async function capture(page,name){await mkdir('phase89-screenshots',{recursive:true});await page.screenshot({path:'phase89-screenshots/'+name+'.png',fullPage:true,animations:'disabled'});}
 test.skip(process.env.RUN_AUTH_E2E!=='1','Requires disposable PostgreSQL and explicit demo provider.');
 test.use({trace:'off'});
 test.describe.configure({timeout:90000,retries:0});
@@ -15,6 +17,7 @@ test('live demo attempt persists, admin bypasses with audit',async({page,browser
   const d=page.getByLabel('Assessment details');
   await d.getByRole('button',{name:'Start assessment'}).click();
   await expect(d.getByRole('heading',{name:'Fictional demonstration quiz'})).toBeVisible();
+  await capture(page,'assessment-execution');
   await page.reload();
   await d.getByRole('button',{name:'Resume assessment'}).click();
   await d.getByLabel('GET',{exact:true}).check();await d.getByLabel('WHERE',{exact:true}).check();await d.getByLabel('True',{exact:true}).check();
@@ -23,7 +26,7 @@ test('live demo attempt persists, admin bypasses with audit',async({page,browser
   await expect(d.getByText('Evaluation pending. Check again later.',{exact:true})).toBeVisible();
   await d.getByRole('button',{name:'Check evaluation'}).click();
   await expect(d.locator('.assessment-score')).toHaveText('100%');
-  await page.reload();await expect(d.locator('.assessment-score')).toHaveText('100%');
+  await page.reload();await expect(d.locator('.assessment-score')).toHaveText('100%');await capture(page,'assessment-demo-result');
   const ctx=await browser.newContext({baseURL:'http://127.0.0.1:4173'});
   try{
     const admin=await ctx.newPage();await login(admin,'browser-admin@example.com',process.env.AUTH_E2E_ADMIN_PASSWORD);

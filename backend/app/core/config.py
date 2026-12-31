@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     project_max_total_bytes: int = Field(default=25 * 1024 * 1024, ge=1024, le=500 * 1024 * 1024)
     project_uploads_per_hour: int = Field(default=30, ge=1, le=1000)
     project_allow_isolated_unscanned: bool = False
+    project_scanner: Literal["disabled", "clamd"] = "disabled"
+    project_clamd_host: str | None = None
+    project_clamd_port: int = Field(default=3310, ge=1, le=65535)
+    project_scan_timeout_seconds: int = Field(default=15, ge=1, le=60)
 
     def isolated_database(self) -> bool:
         return (self.app_env in ("development", "test")

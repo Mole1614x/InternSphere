@@ -25,6 +25,7 @@ test('live analytics reports, bulk task assignment and notifications',async({pag
   await page.getByLabel('Report type').selectOption('tasks');
   const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Download report'}).click();
   expect(await readFile(await (await pending).path(),'utf8')).toContain('Phase seven browser batch');
+  await capture(page,'report-generated');
   const ctx=await browser.newContext({baseURL:'http://127.0.0.1:4173'});
   try{
     const intern=await ctx.newPage();await login(intern,'browser-intern@example.com',process.env.AUTH_E2E_NEW_PASSWORD);

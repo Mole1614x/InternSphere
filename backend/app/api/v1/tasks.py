@@ -12,7 +12,7 @@ from app.services import tasks as svc
 from app.services.timeline import organization_today
 
 router = APIRouter(tags=["Daily tasks"])
-FilterStatus = Literal["not_started", "in_progress", "blocked", "completed", "cancelled", "pending"]
+FilterStatus = Literal["not_started", "in_progress", "blocked", "completed", "cancelled", "pending", "open"]
 DateView = Literal["today", "upcoming", "all"]
 
 class Filters:
@@ -27,7 +27,7 @@ class Filters:
         self.values = []
         if q.strip():
             self.values.append(Task.title.icontains(q.strip(), autoescape=True))
-        if status == "pending":
+        if status == "open":
             self.values.append(Task.status.in_(svc.OPEN))
         elif status:
             self.values.append(Task.status == status)

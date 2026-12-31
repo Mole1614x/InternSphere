@@ -8,7 +8,7 @@ import { FeedState, Heading, Notice, Pagination, query, useManagementFeed } from
 import BulkTasks from './BulkTasks.jsx';
 import { useTaskActions } from './taskActions.jsx';
 
-const statuses=['not_started','in_progress','blocked','completed','cancelled'];
+const statuses=['not_started','in_progress','pending','blocked','completed','cancelled'];
 const priorities=['low','medium','high','urgent'];
 const periods=['morning','evening'];
 const label=s=>String(s||'').replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
@@ -21,7 +21,7 @@ function Select({name,value,change,values,all,required=false,disabled=false}){
 }
 function Overview({summary,admin}){
   if(!summary)return null;
-  const items=admin?[['Total',summary.total],['Not started',summary.not_started],['In progress',summary.in_progress],['Completed',summary.completed],['Blocked',summary.blocked],['Overdue',summary.overdue]]:[['Assignments',summary.total-summary.cancelled],['Completed',summary.completed],['Pending',summary.pending],['Overdue',summary.overdue]];
+  const items=admin?[['Total',summary.total],['Not started',summary.not_started],['In progress',summary.in_progress],['Pending',summary.pending_status],['Completed',summary.completed],['Blocked',summary.blocked],['Overdue',summary.overdue]]:[['Assignments',summary.total-summary.cancelled],['Completed',summary.completed],['Open',summary.pending],['Pending',summary.pending_status],['Overdue',summary.overdue]];
   return <GlassCard className="task-overview">
     <div className="task-overview-counts">{items.map(([name,n])=><div key={name}><span>{name}</span><strong>{n}</strong></div>)}</div>
     <div className="progress-label"><span>Completion · excluding cancelled tasks</span><strong>{summary.completion_percentage}%</strong></div><ProgressBar label="Task completion" value={summary.completion_percentage}/>
@@ -77,7 +77,7 @@ function History({path,revision}){
   </div>;
 }
 function StatusForm({task,busy,save,close}){
-  const options={not_started:['not_started','in_progress','completed'],in_progress:['in_progress','blocked','completed'],blocked:['blocked','in_progress']};
+  const options={not_started:['not_started','in_progress','pending','completed'],in_progress:['in_progress','pending','blocked','completed'],pending:['pending','in_progress','blocked','completed'],blocked:['blocked','in_progress','pending']};
   const [status,setStatus]=useState(task.status),[remarks,setRemarks]=useState(''),[blocker,setBlocker]=useState(task.blocker_reason||'');
   return <form className="task-update-form" onSubmit={e=>{e.preventDefault();save({version:task.version,status,...(remarks.trim()?{remarks:remarks.trim()}:{}),...(status==='blocked'?{blocker_reason:blocker.trim()}:{})});}}>
     <div className="management-fields"><Select name="Update status" values={options[task.status]} value={status} change={setStatus} required/>
@@ -104,7 +104,7 @@ function TaskRow({task:serverTask,admin,path,revision,actions,edit,reload}){
       {!terminal(task)&&<div className="management-actions">
         {admin?<><button className="outline-button" type="button" disabled={busy} onClick={()=>edit(task)}>Edit assignment</button><button className="outline-button task-danger" disabled={busy} type="button" onClick={()=>setCancel(v=>!v)}>Cancel assignment</button></>:<>
           {task.status==='not_started'&&<button className="ocean-button" disabled={busy} onClick={()=>perform(path+'/'+task.id+'/status','PATCH',{version:task.version,status:'in_progress'},'Task started',saved)}>Start task</button>}
-          {task.status==='blocked'&&<button className="ocean-button" disabled={busy} onClick={()=>perform(path+'/'+task.id+'/status','PATCH',{version:task.version,status:'in_progress'},'Task resumed',saved)}>Resume task</button>}
+          {['blocked','pending'].includes(task.status)&&<button className="ocean-button" disabled={busy} onClick={()=>perform(path+'/'+task.id+'/status','PATCH',{version:task.version,status:'in_progress'},'Task resumed',saved)}>Resume task</button>}
           <button className="outline-button" disabled={busy} onClick={()=>setUpdate(v=>!v)}>Update progress</button>
         </>}
       </div>}
@@ -136,13 +136,13 @@ export default function Tasks(){
     <Overview summary={tasks.snapshot?.summary} admin={admin}/>
     {admin&&form&&<AssignmentForm key={form.id||'new'} task={form.id?form:null} day={tasks.snapshot?.organization_date||todayLocal()} busy={actions.busy} revision={revision} close={()=>setForm(null)} save={payload=>actions.perform(form.id?path+'/'+form.id:path,form.id?'PATCH':'POST',payload,form.id?'Assignment updated':'Task assigned',()=>{setForm(null);})}/>}
     {admin&&<BulkTasks day={tasks.snapshot?.organization_date||todayLocal()} revision={revision} reload={reload}/>}
-    {!admin&&<div className="task-tabs" role="group" aria-label="Task view">{[['Today','today','',''],['Upcoming','upcoming','',''],['Completed','all','completed',''],['Blocked','all','blocked',''],['Overdue','all','','true'],['All','all','','']].map(([name,view,status,overdue])=><button className="outline-button" aria-pressed={filters.view===view&&(filters.status||'')===status&&(filters.overdue||'')===overdue} key={name} onClick={()=>tab(view,status,overdue)}>{name}</button>)}</div>}
+    {!admin&&<div className="task-tabs" role="group" aria-label="Task view">{[['Today','today','',''],['Upcoming','upcoming','',''],['Completed','all','completed',''],['Pending','all','pending',''],['Blocked','all','blocked',''],['Overdue','all','','true'],['All','all','','']].map(([name,view,status,overdue])=><button className="outline-button" aria-pressed={filters.view===view&&(filters.status||'')===status&&(filters.overdue||'')===overdue} key={name} onClick={()=>tab(view,status,overdue)}>{name}</button>)}</div>}
     <div className="management-filters task-filters">
       <label>Search tasks<input type="search" placeholder="Task title" value={filters.q||''} onChange={e=>set('q',e.target.value)}/></label>
       {admin&&<><Select name="Department filter" values={(departments.data?.items||[]).map(d=>({id:d.id,name:d.name}))} value={filters.department_id} change={v=>set('department_id',v)} all="All departments"/>
       <label>Find intern<input type="search" placeholder="Name or email" value={filters.intern_search||''} onChange={e=>set('intern_search',e.target.value)}/></label>
       <Select name="Intern filter" values={(interns.data?.items||[]).map(u=>({id:u.id,name:u.full_name}))} value={filters.intern_user_id} change={v=>set('intern_user_id',v)} all="All interns"/>
-      <Select name="Status" values={[...statuses,'pending']} value={filters.status} change={v=>set('status',v)} all="All statuses"/>
+      <Select name="Status" values={[...statuses,'open']} value={filters.status} change={v=>set('status',v)} all="All statuses"/>
       <label>Assignment date<input type="date" value={filters.assigned_date||''} onChange={e=>set('assigned_date',e.target.value)}/></label>
       <label>Deadline<input type="date" value={filters.due_date||''} onChange={e=>set('due_date',e.target.value)}/></label>
       <label>Overdue<select value={filters.overdue||''} onChange={e=>set('overdue',e.target.value)}><option value="">All deadlines</option><option value="true">Overdue only</option><option value="false">Not overdue</option></select></label></>}

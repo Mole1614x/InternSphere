@@ -17,3 +17,10 @@
 - Phase 6: projects, versioned submissions, reviews and private storage/quarantine.
 - Phase 7: analytics, notifications, bulk tasks, export and analytics navigation optimization.
 See the individual phases/ reports for actual commit history and evidence.
+
+## Phase 8.9 (unreleased RC)
+
+- Distinct Pending task state and exact filters; expanded analytics averages and exports.
+- Secure bounded file previews and ClamAV scan evidence; admin-only quarantine retry.
+- Migration 0010, 17 FK indexes and new regression/evidence capture.
+- Live vendor, storage and recovery gates remain open.

@@ -16,7 +16,7 @@ Set secrets in the respective provider dashboard, never Git:
 - NOTIFICATION_REMINDER_DAYS according to organizational policy.
 
 ## Promotion
-PR → GitHub backend, frontend, dependency checks → approved merge → Vercel and Render build → read-only health/ready, correct commit and login smoke → release decision. Keep branch history and previous deploy ID. Phase 8 has no new schema revision; 0009 is the expected head.
+PR → GitHub backend, frontend, dependency checks → approved merge → Vercel and Render build → read-only health/ready, correct commit and login smoke → release decision. Keep branch history and previous deploy ID. Phase 8.9 adds 0010_final_client_closure. Review the non-lossy rollback guard and [operator gates](../phases/Phase-8.9.md).
 
 ## Monitoring and recovery
 Check /health (liveness, not DB) and /ready (database connection, 503 on outage).

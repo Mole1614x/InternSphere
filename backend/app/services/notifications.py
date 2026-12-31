@@ -53,7 +53,7 @@ def materialize(db,user):
                     label="overdue" if delta<0 else "due today" if delta==0 else "approaching"
                     add(f"deadline:{cat}:{id}:{day}:{label}",cat,f"{title} {label}",id,priority=1 if delta<=0 else 2,
                         message=f"Deadline: {day}",optional=True)
-            for row in db.scalars(select(TaskAssignment).where(TaskAssignment.intern_user_id==user.id,TaskAssignment.status.in_(("not_started","in_progress","blocked")),
+            for row in db.scalars(select(TaskAssignment).where(TaskAssignment.intern_user_id==user.id,TaskAssignment.status.in_(("not_started","in_progress","pending","blocked")),
                 TaskAssignment.due_date<=today+timedelta(days=threshold)).limit(500)):
                 deadline("tasks",row.id,row.due_date,"Task")
             for row in db.scalars(select(AssessmentSchedule).where(AssessmentSchedule.intern_profile_id==profile.id,AssessmentSchedule.status=="scheduled",

@@ -1,5 +1,7 @@
 """Private project management endpoints. All identifiers are role/owner scoped."""
 from datetime import date, timedelta
+from hashlib import sha256
+from fastapi.responses import Response
 from typing import Literal
 from urllib.parse import quote
 from fastapi import APIRouter, File as Upload, Form, Query, UploadFile
@@ -8,7 +10,7 @@ from sqlalchemy import select, func, or_, and_
 from sqlalchemy.orm import joinedload
 from app.api.dependencies import AdminUser, InternUser, DBSession
 from app.models import Project, ProjectAssignment as Assignment, ProjectSubmission as Submission, ProjectHistory as History, InternProfile, User
-from app.schemas.project import ProjectCreate, ProjectEdit, Allocate, Deadline, Archive, Draft, Submit, Review
+from app.schemas.project import ProjectCreate, ProjectEdit, Allocate, Deadline, Archive, Draft, Submit, Review, Version
 from app.services import projects as svc, project_storage as storage
 from app.services.timeline import organization_today
 from app.models.project import STATES
@@ -98,7 +100,7 @@ def snapshot(db,owner=None):
                 "overdue":overdue,"due_soon":approaching,"projects":db.scalar(select(func.count(Project.id)).where(Project.archived_at.is_(None))) if owner is None else sum(counts.values())},
         next=dict(nxt._mapping) if nxt else None,events=[dict(x._mapping) for x in db.execute(events)],
         storage=dict(configured=storage.configured(),max_file_bytes=settings.project_max_file_bytes,max_files=settings.project_max_files,max_total_bytes=settings.project_max_total_bytes,
-                     quarantine=storage.access_status()=="quarantined"))
+                     quarantine=storage.access_status()=="quarantined",scanner_configured=storage.scanner_configured()))
 
 @router.get("/admin/projects/dashboard")
 def admin_dashboard(admin:AdminUser,db:DBSession):return snapshot(db)
@@ -173,3 +175,50 @@ def admin_file(assignment_id:int,file_id:int,admin:AdminUser,db:DBSession):retur
 
 @router.get("/intern/projects/assignments/{assignment_id}/files/{file_id}")
 def intern_file(assignment_id:int,file_id:int,intern:InternUser,db:DBSession):return download(db,intern,assignment_id,file_id,False)
+
+
+PREVIEW_LIMIT=8*1024*1024
+TEXT_PREVIEW_LIMIT=128*1024
+PREVIEW_MIME={".pdf":"application/pdf",".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".mp4":"video/mp4",".webm":"video/webm"}
+
+def preview_file(db,actor,id,file_id,admin):
+    f=svc.authorized_file(db,actor,id,file_id,admin)
+    mime="text/plain" if f.extension in storage.TEXT else PREVIEW_MIME.get(f.extension)
+    if not mime:svc.fail("Preview unavailable for this format. Use the authorized download.",415)
+    if f.size_bytes>PREVIEW_LIMIT:svc.fail("File is too large to preview. Use download.",413)
+    target=storage.provider(f.provider)
+    try:
+        stream,close=target.open(f.storage_key)
+        try:
+            chunks=iter(lambda:stream.read(65536),b"") if hasattr(stream,"read") else iter(stream)
+            raw=bytearray()
+            for chunk in chunks:
+                if len(raw)+len(chunk)>PREVIEW_LIMIT or len(raw)+len(chunk)>f.size_bytes:
+                    raise ValueError("Unexpected object size")
+                raw.extend(chunk)
+            if len(raw)!=f.size_bytes or sha256(raw).hexdigest()!=f.sha256:
+                raise ValueError("Object integrity mismatch")
+        finally:close()
+    except Exception:svc.fail("Attachment preview unavailable.",503)
+    truncated=False
+    if mime=="text/plain":
+        truncated=len(raw)>TEXT_PREVIEW_LIMIT
+        # Never render uploaded code as HTML; replace an incomplete final UTF-8 sequence.
+        body=bytes(raw[:TEXT_PREVIEW_LIMIT]).decode("utf-8",errors="replace")
+    else:body=bytes(raw)
+    return Response(body,media_type=mime,headers={"Content-Disposition":"attachment",
+        "X-Content-Type-Options":"nosniff","Cache-Control":"private, no-store",
+        "X-Preview-Truncated":"true" if truncated else "false",
+        "Content-Security-Policy":"default-src 'none'; sandbox"})
+
+@router.get("/admin/projects/assignments/{assignment_id}/files/{file_id}/preview")
+def admin_preview(assignment_id:int,file_id:int,admin:AdminUser,db:DBSession):
+    return preview_file(db,admin,assignment_id,file_id,True)
+
+@router.get("/intern/projects/assignments/{assignment_id}/files/{file_id}/preview")
+def intern_preview(assignment_id:int,file_id:int,intern:InternUser,db:DBSession):
+    return preview_file(db,intern,assignment_id,file_id,False)
+
+@router.post("/admin/projects/assignments/{assignment_id}/files/{file_id}/rescan")
+def admin_rescan(assignment_id:int,file_id:int,payload:Version,admin:AdminUser,db:DBSession):
+    return svc.rescan(db,admin,assignment_id,file_id,payload)

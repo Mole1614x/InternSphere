@@ -36,6 +36,7 @@ class AssessmentSchedule(TimestampMixin, Base):
 class AssessmentAttempt(TimestampMixin, Base):
     __tablename__ = "assessment_attempts"
     __table_args__ = (
+        Index('ix_assessment_attempts_fk_schedule_id_intern_profile_id', 'schedule_id', 'intern_profile_id'),
         ForeignKeyConstraint(["schedule_id", "intern_profile_id"], ["assessment_schedules.id", "assessment_schedules.intern_profile_id"], ondelete="RESTRICT"),
         UniqueConstraint("schedule_id", "number", name="uq_assessment_attempt_number"),
         UniqueConstraint("provider_mode", "external_attempt_reference", name="uq_assessment_attempt_external"),
@@ -93,6 +94,8 @@ class AssessmentResult(Base):
 class AssessmentHistory(Base):
     __tablename__ = "assessment_history"
     __table_args__ = (
+        Index('ix_assessment_history_fk_actor_id', 'actor_id'),
+        Index('ix_assessment_history_fk_attempt_id', 'attempt_id'),
         Index("ix_assessment_history_schedule", "schedule_id", "id"),
         Index("ix_assessment_history_created", "created_at", "id"),
     )
@@ -111,6 +114,7 @@ class AssessmentHistory(Base):
 class AssessmentException(Base):
     __tablename__ = "assessment_exceptions"
     __table_args__ = (
+        Index('ix_assessment_exceptions_fk_actor_id', 'actor_id'),
         CheckConstraint("exception_type IN ('reschedule','bypass')", name="valid_type"),
         Index("ix_assessment_exceptions_schedule", "schedule_id", "id"),
     )

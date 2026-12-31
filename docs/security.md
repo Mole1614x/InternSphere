@@ -29,3 +29,7 @@ explicit advisory only**, while keeping all other findings fatal. Stable release
 requires a patched version or an owner-approved documented risk decision.
 Reassess when the patch is released and remove the exception; do not add image
 processing while it is open. No claim of clean Python dependencies is made.
+
+## Phase 8.9 attachment boundary
+
+Only an exact ClamAV clean verdict with scan engine and timestamp permits production attachment access. Errors quarantine; detections reject. Admin can retry a submitted quarantined file, never override a verdict. Integrity-checked previews are no-store, MIME-restricted, escaped/sandboxed and capped at 8 MiB (text 128 KiB). Existing unverified clearance is blocked. Real daemon validation is a release gate.

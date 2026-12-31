@@ -1,6 +1,8 @@
 """Server-authoritative project workflows. All mutations serialize on the project row."""
 from datetime import datetime, timedelta, timezone
 import logging
+from hashlib import sha256
+from tempfile import SpooledTemporaryFile
 from collections import OrderedDict, deque
 from threading import Lock
 from time import monotonic
@@ -163,7 +165,7 @@ def load(db,actor,id,admin=False,lock=False):
     return a
 
 def file_public(f):
-    return {**{k:getattr(f,k) for k in ("id","original_name","extension","content_type","size_bytes","sha256","validation_status","uploaded_at")},
+    return {**{k:getattr(f,k) for k in ("id","original_name","extension","content_type","size_bytes","sha256","validation_status","scan_engine","scanned_at","uploaded_at")},
             "downloadable":storage.downloadable(f)}
 
 def review_public(r):
@@ -251,16 +253,16 @@ def upload(db,actor,id,submission_id,version,upload):
     metadata=storage.validate(upload,settings)
     if any(f.sha256==metadata["sha256"] for f in s.files):fail("This file is already attached.")
     if sum(f.size_bytes for f in s.files)+metadata["size_bytes"]>settings.project_max_total_bytes:fail("Submission size limit reached.",413)
-    target=storage.provider();key=storage.new_key();reserve(key,target.name)
+    target=storage.provider();scan=storage.scan_file(upload.file);key=storage.new_key();reserve(key,target.name)
     try:
         target.put(key,upload.file,metadata["size_bytes"])
         f=File(**metadata,submission_id=s.id,storage_key=key,provider=target.name,uploader_id=actor.id,
-               validation_status=storage.access_status())
+               **scan)
         db.add(f);db.flush()
         intent=db.scalar(select(Cleanup).where(Cleanup.storage_key==key).with_for_update())
         if not intent:raise RuntimeError("Missing storage intent")
         db.delete(intent)
-        a.version+=1;audit(db,actor,a.project,"file_uploaded",a,s,file_id=f.id,size_bytes=f.size_bytes)
+        a.version+=1;audit(db,actor,a.project,"file_uploaded",a,s,file_id=f.id,size_bytes=f.size_bytes,validation_status=f.validation_status,scan_engine=f.scan_engine)
         db.commit(); db.expire_all()
     except Exception:
         db.rollback()
@@ -322,5 +324,36 @@ def authorized_file(db,actor,id,file_id,admin):
     # Admin review of draft files is prohibited: intern drafts are not submitted.
     f=next((f for s in a.submissions if not admin or s.status!="draft" for f in s.files if f.id==file_id),None)
     if not f:fail("File not found.",404)
-    if not storage.downloadable(f):fail("Attachment is quarantined pending security review.",423)
+    if not storage.downloadable(f):fail("Attachment rejected or quarantined pending security review.",423)
     return f
+
+def rescan(db,actor,id,file_id,payload):
+    """Admin can retry quarantine, never supply or override a scanner verdict."""
+    if not storage.scanner_configured():fail("Authorized scanner is not configured.",503)
+    a=load(db,actor,id,True,True);require_version(a,payload)
+    pair=next(((s,f) for s in a.submissions if s.status!="draft" for f in s.files if f.id==file_id),None)
+    if not pair:fail("File not found.",404)
+    s,f=pair
+    if f.validation_status!="quarantined" and not (f.validation_status=="cleared" and not storage.downloadable(f)):
+        fail("Only quarantined or unverified attachments can be rescanned.")
+    target=storage.provider(f.provider)
+    if f.size_bytes>get_settings().project_max_file_bytes:fail("Attachment exceeds scan limit.",413)
+    try:
+        stream,close=target.open(f.storage_key)
+        with SpooledTemporaryFile(max_size=1024*1024,mode="w+b") as tmp:
+            digest=sha256();size=0
+            try:
+                chunks=iter(lambda:stream.read(65536),b"") if hasattr(stream,"read") else iter(stream)
+                for chunk in chunks:
+                    size+=len(chunk)
+                    if size>f.size_bytes:raise ValueError("Unexpected object size")
+                    digest.update(chunk);tmp.write(chunk)
+                if size!=f.size_bytes or digest.hexdigest()!=f.sha256:raise ValueError("Object integrity mismatch")
+            finally:close()
+            tmp.seek(0);result=storage.scan_file(tmp)
+    except Exception:fail("Attachment could not be securely rescanned.",503)
+    previous=f.validation_status
+    for k,v in result.items():setattr(f,k,v)
+    a.version+=1;audit(db,actor,a.project,"file_rescanned",a,s,file_id=f.id,previous=previous,
+                      validation_status=f.validation_status,scan_engine=f.scan_engine)
+    save(db);return detail(db,actor,id,True)

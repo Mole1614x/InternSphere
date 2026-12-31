@@ -757,3 +757,12 @@ button.dynamic-island:active { transform: scale(.985); }
 }
 .auth-password-input button:focus-visible { outline: 2px solid #0c8895; outline-offset: -3px; }
 input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]), textarea { cursor: text; caret-color: currentColor; }
+
+/* Private attachment previews: static media and escaped text only. */
+.attachment-preview { min-width:0; }
+.attachment-preview-body { max-width:min(64vw,720px); margin-block:10px; }
+.attachment-preview-body pre { white-space:pre-wrap; overflow-wrap:anywhere; overflow:auto; max-height:320px; padding:14px; border-radius:12px; background:var(--glass-surface,rgba(120,160,190,.12)); font-size:12px; }
+.attachment-preview-body img,.attachment-preview-body video,.attachment-preview-body iframe { display:block; max-width:100%; width:min(560px,60vw); max-height:340px; object-fit:contain; border:0; border-radius:12px; }
+.attachment-preview-body iframe { height:340px; }
+@media(max-width:640px){.attachment-preview-body {max-width:72vw}.attachment-preview-body img,.attachment-preview-body video,.attachment-preview-body iframe {width:64vw}}
+.task-status-pending { color:var(--ocean-teal); outline:1px solid currentColor; }

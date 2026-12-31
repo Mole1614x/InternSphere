@@ -70,3 +70,7 @@ PostgreSQL restore and load passed), cross-browser run 52950588295 (7 Firefox
 and 7 WebKit passed), dependency review 52950588300 passed with documented
 single Pillow CVE exception. No test failures in these final runs. Physical
 devices, provider recovery and sustained production load remain unverified.
+
+## Phase 8.9 regression and screenshots
+
+CI covers exact Pending vs open, owner-scoped preview, quarantine and admin retry, ClamAV protocol replies, frontend flows and migration 0010. The frontend job uploads fictional captures as a phase89-screenshots artifact. No real production credentials or fixture writes. See [acceptance gates](../phases/Phase-8.9.md).

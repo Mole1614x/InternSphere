@@ -15,6 +15,7 @@ class WorkPolicy(Base):
     """Effective-dated policy; a new revision never edits an earlier record."""
     __tablename__ = "work_policies"
     __table_args__ = (
+        Index('ix_work_policies_fk_actor_id', 'actor_id'),
         CheckConstraint("target_minutes BETWEEN 1 AND 1440", name="valid_target"),
         CheckConstraint("weekday_mask BETWEEN 1 AND 127", name="valid_weekdays"),
         Index("ix_work_policy_effective", "effective_date", "id"),
@@ -31,6 +32,8 @@ class WorkPolicy(Base):
 class Attendance(TimestampMixin, Base):
     __tablename__ = "attendance"
     __table_args__ = (
+        Index('ix_attendance_fk_corrected_by_id', 'corrected_by_id'),
+        Index('ix_attendance_fk_policy_id', 'policy_id'),
         UniqueConstraint("intern_user_id", "attendance_date", name="uq_attendance_intern_date"),
         UniqueConstraint("id", "intern_user_id", name="uq_attendance_id_intern"),
         CheckConstraint("status IN ('present','absent','on_leave','non_working')", name="valid_status"),
@@ -60,6 +63,7 @@ class Attendance(TimestampMixin, Base):
 class WorkSession(TimestampMixin, Base):
     __tablename__ = "work_sessions"
     __table_args__ = (
+        Index('ix_work_sessions_fk_attendance_id_intern_user_id', 'attendance_id', 'intern_user_id'),
         ForeignKeyConstraint(["attendance_id", "intern_user_id"], ["attendance.id", "attendance.intern_user_id"], ondelete="RESTRICT"),
         CheckConstraint("status IN ('active','on_break','checked_out')", name="valid_status"),
         CheckConstraint("(status = 'checked_out') = (check_out IS NOT NULL)", name="closed_consistency"),
@@ -101,6 +105,7 @@ class WorkBreak(Base):
 class WorkHistory(Base):
     __tablename__ = "work_status_history"
     __table_args__ = (
+        Index('ix_work_status_history_fk_session_id', 'session_id'),
         UniqueConstraint("actor_id", "request_id", name="uq_work_history_request"),
         Index("ix_work_history_intern_id", "intern_user_id", "id"),
         Index("ix_work_history_attendance_id", "attendance_id", "id"),

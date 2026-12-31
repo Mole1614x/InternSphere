@@ -103,3 +103,7 @@ edited totals. The Phase 8 changes require no new migration. CI upgrades,
 checks model drift and exercises downgrade/re-upgrade only against disposable
 databases. The CI backup check compares restored row counts and schema
 constraints; actual provider recovery and storage backup are separate gates.
+
+## Phase 8.9 migration
+
+0010_final_client_closure adds Pending constraints and immutable historical vocabulary, nullable scan engine/time, rejected status and 17 foreign-key covering indexes. Downgrade intentionally fails if it would lose newer task history or scan evidence.

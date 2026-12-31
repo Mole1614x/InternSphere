@@ -79,6 +79,7 @@ jobs:
           python ../scripts/load_analytics_ci.py
           npm run build -- --mode design-preview
           npm run test:e2e -- e2e/workspaces.spec.js e2e/tasks-preview.spec.js e2e/work-preview.spec.js e2e/assessment-preview.spec.js e2e/project-preview.spec.js e2e/phase7-preview.spec.js e2e/phase8-preview.spec.js
+          npm run test:e2e -- e2e/phase89-screenshots.spec.js
           node node_modules/vite/bin/vite.js preview --port 4173 &
           ui_pid=$!
           trap 'kill "$api_pid" "$ui_pid" 2>/dev/null || true' EXIT
@@ -97,3 +98,11 @@ jobs:
           });
           console.log('Verified live FastAPI liveness and readiness via Vite proxy.');
           JS
+      - name: Archive fictional UI screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase89-screenshots
+          path: frontend/phase89-screenshots/
+          if-no-files-found: ignore
+          retention-days: 14

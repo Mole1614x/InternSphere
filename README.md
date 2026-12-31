@@ -197,3 +197,7 @@ calculation rules, architecture, endpoints, tests and known limitations.
 | 6 | Project workspace, secure uploads, versions and administrative reviews |
 | 7 | Individual and organization analytics, reporting, persistent notifications and push |
 | 8 | Deployment, security hardening, optimization and submission documentation |
+
+## Final closure candidate
+
+See [Phase 8.9](phases/Phase-8.9.md) for the client traceability, demonstration walkthrough, release gates and operator configuration. This remains a release candidate; real Meriton, production private storage/scanning and recovery acceptance are not verified.

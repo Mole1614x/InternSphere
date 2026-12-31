@@ -92,7 +92,7 @@ export function previewProjectRequest(path,options,interns,departments,today,pag
         check(a,options.body.get('version'));const file=options.body.get('file');
         if(!file?.size||file.size>8*1024*1024||!fileAccept.split(',').some(ext=>file.name.toLowerCase().endsWith(ext)))error('Choose a supported, non-empty file within the size limit.');
         if(s.files.length>=8||s.files.some(f=>f.original_name===file.name&&f.size_bytes===file.size))error('Duplicate file or attachment limit reached.');
-        const id=nextFile++;files.set(id,file);s.files.push({id,original_name:file.name,size_bytes:file.size,validation_status:'isolated_unscanned',downloadable:true,uploaded_at:iso()});event(a,'file_uploaded');
+        const id=nextFile++;files.set(id,file);s.files.push({id,original_name:file.name,size_bytes:file.size,extension:'.'+file.name.split('.').at(-1).toLowerCase(),content_type:file.type,validation_status:'isolated_unscanned',downloadable:true,uploaded_at:iso()});event(a,'file_uploaded');
       }else if(method==='DELETE'){check(a,p.get('version'));const id=Number(parts[5]);s.files=s.files.filter(f=>f.id!==id);files.delete(id);event(a,'file_removed');}
     }else if(action==='submit'&&!admin){
       check(a,body.version);if(!body.confirm||a.status!=='draft'||s.id!==body.submission_id||!s.files.length&&!s.repository_url)error('Current populated draft required.');

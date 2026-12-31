@@ -46,6 +46,12 @@ test('real assignment, blocker, resume, completion, audit, dashboard and cancell
     await detail();await row.getByRole('button',{name:'Start task'}).click();
     await expect(row.locator('.task-row-chips')).toContainText('In Progress');
     await detail();await row.getByRole('button',{name:'Update progress'}).click();
+    await row.getByLabel('Update status').selectOption('pending');
+    await row.getByRole('button',{name:'Save progress'}).click();
+    await expect(row.locator('.task-row-chips')).toContainText('Pending');
+    await detail();await row.getByRole('button',{name:'Resume task'}).click();
+    await expect(row.locator('.task-row-chips')).toContainText('In Progress');
+    await detail();await row.getByRole('button',{name:'Update progress'}).click();
     await row.getByLabel('Update status').selectOption('blocked');
     await row.getByLabel('Blocker explanation').fill('Waiting on synthetic dataset access');
     await row.getByRole('button',{name:'Save progress'}).click();

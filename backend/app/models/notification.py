@@ -36,7 +36,9 @@ class NotificationPreference(Base):
 
 class BulkTaskOperation(Base):
     __tablename__="bulk_task_operations"
-    __table_args__=(UniqueConstraint("actor_id","request_id",name="uq_bulk_task_request"),
+    __table_args__=(
+        Index('ix_bulk_task_operations_fk_department_id', 'department_id'),
+        UniqueConstraint("actor_id","request_id",name="uq_bulk_task_request"),
         CheckConstraint("operation IN ('assign','deadline','cancel')",name="valid_operation"))
     id:Mapped[int]=mapped_column(Integer,Identity(),primary_key=True)
     actor_id:Mapped[int]=mapped_column(ForeignKey("users.id",ondelete="RESTRICT"),index=True)

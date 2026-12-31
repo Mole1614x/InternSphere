@@ -43,3 +43,7 @@ check in/break/resume/check out → attendance → milestone/exception → proje
 submission/revision → analytics/report → notification. Show production as a
 read-only smoke, not a rehearsal with actual records. Explain blocked external
 provider operations honestly.
+
+## Phase 8.9 usage
+
+Pending means waiting, not all unfinished work. Select Pending explicitly to view those assignments; resume when ready. Open project attachments using Preview for supported clean/isolated files; ZIP and Office use Download. Administrators may retry security scans on quarantined submitted files if the trusted scanner is available; rejected files require a new revision. Analytics details explain scheduled, recorded and per-intern averages.

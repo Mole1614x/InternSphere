@@ -16,6 +16,7 @@ SUB_SQL = ",".join(repr(s) for s in SUBMISSION_STATES)
 class Project(TimestampMixin, Base):
     __tablename__ = "projects"
     __table_args__ = (
+        Index('ix_projects_fk_created_by_id', 'created_by_id'),
         CheckConstraint("length(btrim(title)) > 0 AND length(btrim(description)) > 0", name="content"),
         CheckConstraint("available_on <= original_deadline AND deadline >= original_deadline", name="dates"),
         CheckConstraint("version > 0", name="version"),
@@ -40,6 +41,7 @@ class Project(TimestampMixin, Base):
 class ProjectAssignment(TimestampMixin, Base):
     __tablename__ = "project_assignments"
     __table_args__ = (
+        Index('ix_project_assignments_fk_assigned_by_id', 'assigned_by_id'),
         UniqueConstraint("project_id", "intern_profile_id", name="uq_project_assignment_owner"),
         CheckConstraint(f"status IN ({STATE_SQL})", name="status"),
         CheckConstraint("assigned_on <= original_deadline AND deadline >= original_deadline", name="dates"),
@@ -87,10 +89,11 @@ class ProjectSubmission(TimestampMixin, Base):
 class ProjectFile(Base):
     __tablename__ = "project_files"
     __table_args__ = (
+        Index('ix_project_files_fk_uploader_id', 'uploader_id'),
         UniqueConstraint("submission_id", "sha256", name="uq_project_file_content"),
         CheckConstraint("size_bytes > 0 AND length(sha256) = 64", name="size_hash"),
         CheckConstraint("provider IN ('local','supabase')", name="provider"),
-        CheckConstraint("validation_status IN ('quarantined','cleared','isolated_unscanned')", name="validation"),
+        CheckConstraint("validation_status IN ('quarantined','cleared','isolated_unscanned','rejected')", name="validation"),
     )
     id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
     submission_id: Mapped[int] = mapped_column(ForeignKey("project_submissions.id", ondelete="RESTRICT"), index=True)
@@ -102,6 +105,8 @@ class ProjectFile(Base):
     sha256: Mapped[str] = mapped_column(String(64))
     provider: Mapped[str] = mapped_column(String(15))
     validation_status: Mapped[str] = mapped_column(String(30))
+    scan_engine: Mapped[str | None] = mapped_column(String(40))
+    scanned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     uploader_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -109,6 +114,7 @@ class ProjectFile(Base):
 class ProjectReview(Base):
     __tablename__ = "project_reviews"
     __table_args__ = (
+        Index('ix_project_reviews_fk_reviewer_id', 'reviewer_id'),
         CheckConstraint("decision IN ('under_review','feedback','revision_required','approved')", name="decision"),
         CheckConstraint("(decision = 'approved') = (approved_at IS NOT NULL)", name="approval"),
         Index("uq_project_review_final", "submission_id", unique=True,
@@ -126,7 +132,10 @@ class ProjectReview(Base):
 
 class ProjectHistory(Base):
     __tablename__ = "project_history"
-    __table_args__ = (Index("ix_project_history_project", "project_id", "id"),
+    __table_args__ = (
+        Index('ix_project_history_fk_actor_id', 'actor_id'),
+        Index('ix_project_history_fk_submission_id', 'submission_id'),
+        Index("ix_project_history_project", "project_id", "id"),
                       Index("ix_project_history_assignment", "assignment_id", "id"),)
     id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"))

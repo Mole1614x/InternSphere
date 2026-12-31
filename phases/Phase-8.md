@@ -51,3 +51,7 @@ and [testing](../docs/testing.md) for detailed implementation and limitations.
 - npm audit reported zero vulnerabilities. Python CI explicitly permits the single documented moderate Pillow CVE-2026-137940 pending a patched release; not a clean audit. Stable promotion requires risk resolution/approval. No untrusted image calculation is exposed by the text-only PDF reports.
 - The live Supabase connector was authorized but its tools were not exposed in this session; the browser fallback requires sign-in. Provider migration head, bucket privacy, live backup and recovery, and actual scanner configuration remain unverified. No live records were altered.
 - Hosted production timing, cold-start behavior and physical device animation/frame rate are not certified. An isolated preview test observed zero hero displacement but frame gaps; no guaranteed refresh rate.
+
+## Follow-up
+
+[Phase 8.9](Phase-8.9.md) addresses the remaining application-controlled client gaps; external authorization and production acceptance gates remain explicit.

@@ -1,4 +1,6 @@
 import {expect,test} from '@playwright/test';
+import {mkdir} from 'node:fs/promises';
+async function capture(page,name){await mkdir('phase89-screenshots',{recursive:true});await page.screenshot({path:'phase89-screenshots/'+name+'.png',fullPage:true,animations:'disabled'});}
 import {readFile} from 'node:fs/promises';
 test.skip(process.env.RUN_AUTH_E2E!=='1','Requires disposable PostgreSQL and local storage.');
 test.use({trace:'off',actionTimeout:15000});
@@ -52,6 +54,10 @@ test('live admin allocation, secure file, revision, version 2 approval and reloa
     await expect(page.getByRole('button',{name:'Assignments & reviews'})).toHaveAttribute('aria-pressed','true');
     await expect(page.locator('.project-card').filter({hasText:title})).toContainText('Browser Intern');
     await openCard(page,title);
+    await page.getByRole('button',{name:'Preview first.txt'}).click();
+    await expect(page.getByLabel('File text')).toHaveText('first deliverable');
+  await capture(page,'file-preview');
+    await page.getByRole('button',{name:'Close preview first.txt'}).click();
     const downloadPromise=page.waitForEvent('download');
     await page.getByRole('button',{name:'Download first.txt'}).click();
     const dl=await downloadPromise;expect(await readFile(await dl.path(),'utf8')).toBe('first deliverable');
@@ -75,7 +81,7 @@ test('live admin allocation, secure file, revision, version 2 approval and reloa
     await page.getByLabel('Feedback / instructions').fill('Accepted version two.');
     await page.getByLabel('Confirm decision for this version').check();
     await page.getByRole('button',{name:'Approve submission',exact:true}).click();
-    await expect(page.locator('.project-detail .project-status').first()).toHaveText('Approved');
+    await expect(page.locator('.project-detail .project-status').first()).toHaveText('Approved');await capture(page,'project-review');
     await intern.reload();
     await expect(intern.locator('.project-detail .project-status').first()).toHaveText('Approved');
     await expect(intern.locator('.project-version')).toHaveCount(2);
