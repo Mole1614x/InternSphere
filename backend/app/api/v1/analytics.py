@@ -11,11 +11,12 @@ router=APIRouter(tags=["Analytics & reporting"])
 class Filters:
     def __init__(self,start:date|None=None,end:date|None=None,period:Literal["day","week","month"]="week",
         internship_status:Literal["ongoing","completed","upcoming","inactive"]|None=None,
+        duration_id:Annotated[int|None,Query(gt=0)]=None,
         task_status:Literal["not_started","in_progress","blocked","completed"]|None=None,
         assessment_status:Literal["upcoming","due","overdue","in_progress","submitted","evaluation_pending","completed","bypassed"]|None=None,
         project_status:Literal["assigned","draft","submitted","under_review","revision_required","approved"]|None=None,
         attendance_status:Literal["present","absent","on_leave","non_working","unmarked","future"]|None=None):
-        self.values=dict(start=start,end=end,period=period,internship_status=internship_status,task_status=task_status,
+        self.values=dict(start=start,end=end,period=period,internship_status=internship_status,duration_id=duration_id,task_status=task_status,
                          assessment_status=assessment_status,project_status=project_status,attendance_status=attendance_status)
 Filter=Annotated[Filters,Depends()]
 Id=Annotated[int|None,Query(gt=0)]

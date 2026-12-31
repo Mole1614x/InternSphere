@@ -167,6 +167,18 @@ malware-scanning integration. Isolated test-storage configuration, complete
 architecture, route reference and verification are in
 [Phase 6 documentation](phases/Phase-6.md).
 
+## Phase 7 — Analytics, reports, notifications and bulk tasks
+
+Apply migration `0009_analytics_notifications`. Dedicated My Performance and
+Analytics pages read the same backend reporting service as protected CSV,
+Excel and PDF exports. Missing attendance remains unresolved and coverage is
+reported separately; no fictional results are counted in production.
+Persistent in-app notifications support unread state, preferences and deadline
+reminders on polling. Admins can process confirmed, atomic, idempotent task batches.
+Set `NOTIFICATION_REMINDER_DAYS` in the backend environment if needed. Browser
+push is not configured. See [Phase 7 documentation](phases/Phase-7.md) for
+calculation rules, architecture, endpoints, tests and known limitations.
+
 ## Master roadmap
 
 | Phase | Scope |

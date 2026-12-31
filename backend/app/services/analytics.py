@@ -28,7 +28,7 @@ def bounded(db, stmt, maximum=MAX_ROWS):
         raise HTTPException(422, "Too many records; narrow the reporting period or scope.")
     return rows
 
-def population(db, owner=None, department_id=None, intern_id=None, internship_status=None, today=None):
+def population(db, owner=None, department_id=None, intern_id=None, internship_status=None, today=None, duration_id=None):
     stmt = select(User).join(User.intern_profile).options(joinedload(User.intern_profile).joinedload(InternProfile.department))
     if owner is not None:
         stmt=stmt.where(User.id==owner)
@@ -36,6 +36,8 @@ def population(db, owner=None, department_id=None, intern_id=None, internship_st
         stmt=stmt.where(InternProfile.department_id==department_id)
     if intern_id:
         stmt=stmt.where(User.id==intern_id)
+    if duration_id:
+        stmt=stmt.where(InternProfile.duration_id==duration_id)
     if internship_status=="ongoing":
         stmt=stmt.where(InternProfile.joining_date<=today, InternProfile.end_date>=today)
     elif internship_status=="completed":
@@ -127,11 +129,11 @@ def summaries(attendance,tasks,assessments,projects):
                 assessments=assessment_metrics(assessments),projects=project_metrics(projects))
 
 def collect(db, *, owner=None, department_id=None, intern_id=None, start=None, end=None,
-            period="week", internship_status=None, task_status=None, assessment_status=None,
+            period="week", internship_status=None, duration_id=None, task_status=None, assessment_status=None,
             project_status=None, attendance_status=None, now=None):
     now=now or work.clock(); today=work.day_of(now)
     start,end=bounds(start,end,today)
-    users=population(db,owner,department_id,intern_id,internship_status,today)
+    users=population(db,owner,department_id,intern_id,internship_status,today,duration_id)
     uid={u.id:u for u in users}; pid={u.intern_profile.id:u for u in users}
     profiles=[dict(id=u.id,name=u.full_name,department_id=u.intern_profile.department_id,
                    department=u.intern_profile.department.name,active=u.is_active,
