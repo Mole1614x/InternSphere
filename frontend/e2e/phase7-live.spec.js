@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
-import {readFile} from 'node:fs/promises';
+import {readFile,mkdir} from 'node:fs/promises';
+async function capture(page,name){await mkdir('phase89-screenshots',{recursive:true});await page.screenshot({path:'phase89-screenshots/'+name+'.png',fullPage:true,animations:'disabled'});}
 test.skip(process.env.RUN_AUTH_E2E!=='1','Requires disposable PostgreSQL.');
 test.use({trace:'off'});
 async function login(page,email,password){
