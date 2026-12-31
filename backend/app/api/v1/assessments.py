@@ -9,8 +9,8 @@ from app.models import (AssessmentSchedule as Schedule, AssessmentAttempt as Att
                         AssessmentResult as Result, AssessmentHistory as History, Department, InternProfile, Role, User)
 from app.schemas.auth import AssessmentPublic
 from app.schemas.organization import AdminAssessmentPublic, Page
-from app.schemas.assessment import DemoSubmission, ExceptionCommand, RescheduleCommand
-from app.services import assessments as svc, meriton
+from app.schemas.assessment import DemoSubmission, ExceptionCommand, RescheduleCommand, DemoTemplateInput, DemoTemplateUpdate
+from app.services import assessments as svc, meriton, demo_assessments as bank
 from app.services.timeline import organization_today
 
 router = APIRouter(tags=["Assessment management"])
@@ -46,6 +46,7 @@ def event_snapshot(db,intern_id=None):
 
 @router.get("/intern/assessments",response_model=list[AssessmentPublic])
 def personal_calendar(intern: InternUser,db:DBSession):
+    svc.expire_due(db,intern_id=intern.id)
     today=organization_today()
     return [svc.assessment_public(r,today) for r in db.scalars(base_query().where(InternProfile.user_id==intern.id)
             .options(*svc.load_options()).order_by(Schedule.sequence))]
@@ -68,6 +69,7 @@ def organization_calendar(admin:AdminUser,db:DBSession,department_id:int|None=No
                           evaluation_status:Literal["awaiting","evaluated","not_evaluated"]|None=None,
                           sync_status:Literal["ready","failed"]|None=None,
                           page:int=Query(1,ge=1,le=100000),page_size:int=Query(20,ge=1,le=100)):
+    svc.expire_due(db)
     if date_from and date_to and date_to<date_from:
         raise HTTPException(422,"Date range is reversed.")
     today=organization_today()
@@ -90,6 +92,7 @@ def organization_calendar(admin:AdminUser,db:DBSession,department_id:int|None=No
 
 @router.get("/admin/assessments/dashboard")
 def organization_dashboard(admin:AdminUser,db:DBSession):
+    svc.expire_due(db)
     today=organization_today()
     expr=state_expression(today)
     scope=base_query().with_only_columns(Schedule.id).subquery()
@@ -99,12 +102,14 @@ def organization_dashboard(admin:AdminUser,db:DBSession):
     mode=meriton.adapter().mode
     excluded = db.scalar(select(func.count(func.distinct(Attempt.schedule_id))).join(Schedule, Schedule.id==Attempt.schedule_id)
         .where(Attempt.schedule_id.in_(select(scope.c.id)),Schedule.status=="completed",Attempt.provider_mode=="demo",Attempt.status=="completed")) if mode!="demo" else 0
-    counts["completed"] -= excluded
+    other_excluded=db.scalar(select(func.count(func.distinct(Attempt.schedule_id))).join(Schedule,Schedule.id==Attempt.schedule_id)
+        .where(Attempt.schedule_id.in_(select(scope.c.id)),Schedule.status=="completed",Attempt.provider_mode=="real",Attempt.status=="completed")) if mode=="demo" else 0
+    counts["completed"] -= excluded+other_excluded
     evaluated,avg,highest=db.execute(select(func.count(Result.percentage),func.avg(Result.percentage),func.max(Result.percentage))
         .join(Attempt).where(Attempt.schedule_id.in_(select(scope.c.id)),Result.provider_mode==mode)).one()
     failed=db.scalar(select(func.count(func.distinct(Attempt.schedule_id))).where(Attempt.schedule_id.in_(select(scope.c.id)),Attempt.sync_status=="failed"))
     return dict(organization_date=today,provider_mode=mode,events=event_snapshot(db),
-                summary=dict(**counts,demo_completions_excluded=excluded,total=sum(counts.values())+excluded,applicable=applicable,
+                summary=dict(**counts,demo_completions_excluded=excluded,other_provider_completions_excluded=other_excluded,total=sum(counts.values())+excluded+other_excluded,applicable=applicable,
                 completion_percentage=round(100*counts["completed"]/applicable,2) if applicable else None,
                 evaluated=evaluated,average_percentage=round(float(avg),2) if avg is not None else None,
                 highest_percentage=float(highest) if highest is not None else None,score_provider=mode,sync_failed=failed))
@@ -115,13 +120,31 @@ def details(db,row,admin=False):
             "attempts":[svc.attempt_public(a) for a in row.attempts],"history":svc.history_public(db,row)}
 
 
+@router.get("/admin/assessments/templates")
+def templates(admin:AdminUser,db:DBSession,department_id:int|None=None,page:int=Query(1,ge=1),page_size:int=Query(20,ge=1,le=100)):
+    return bank.listing(db,department_id,page,page_size)
+
+@router.post("/admin/assessments/templates",status_code=201)
+def create_template(payload:DemoTemplateInput,admin:AdminUser,db:DBSession):
+    return bank.save_template(db,admin,payload)
+
+@router.put("/admin/assessments/templates/{template_id}")
+def update_template(template_id:int,payload:DemoTemplateUpdate,admin:AdminUser,db:DBSession):
+    return bank.save_template(db,admin,payload,template_id)
+
+@router.get("/admin/assessments/templates/{template_id}/history")
+def template_history(template_id:int,admin:AdminUser,db:DBSession):
+    return bank.history(db,template_id)
+
 @router.get("/intern/assessments/{schedule_id}")
 def intern_detail(schedule_id:int,intern:InternUser,db:DBSession):
+    svc.expire_due(db,intern_id=intern.id,schedule_id=schedule_id)
     return details(db,svc.lookup(db,schedule_id,intern))
 
 
 @router.get("/admin/assessments/{schedule_id}")
 def admin_detail(schedule_id:int,admin:AdminUser,db:DBSession):
+    svc.expire_due(db,schedule_id=schedule_id)
     return details(db,svc.lookup(db,schedule_id,admin,True),True)
 
 
@@ -129,6 +152,10 @@ def admin_detail(schedule_id:int,admin:AdminUser,db:DBSession):
 def launch(schedule_id:int,intern:InternUser,db:DBSession):
     return svc.launch(db,intern,schedule_id)
 
+
+@router.post("/intern/assessments/{schedule_id}/demo-save")
+def demo_save(schedule_id:int,payload:DemoSubmission,intern:InternUser,db:DBSession):
+    return svc.demo_save(db,intern,schedule_id,payload)
 
 @router.post("/intern/assessments/{schedule_id}/demo-submit")
 def demo_submit(schedule_id:int,payload:DemoSubmission,intern:InternUser,db:DBSession):

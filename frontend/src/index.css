@@ -757,3 +757,22 @@ button.dynamic-island:active { transform: scale(.985); }
 }
 .auth-password-input button:focus-visible { outline: 2px solid #0c8895; outline-offset: -3px; }
 input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]), textarea { cursor: text; caret-color: currentColor; }
+
+/* Private attachment previews: static media and escaped text only. */
+.attachment-preview { min-width:0; }
+.attachment-preview-body { max-width:min(64vw,720px); margin-block:10px; }
+.attachment-preview-body pre { white-space:pre-wrap; overflow-wrap:anywhere; overflow:auto; max-height:320px; padding:14px; border-radius:12px; background:var(--glass-surface,rgba(120,160,190,.12)); font-size:12px; }
+.attachment-preview-body img,.attachment-preview-body video,.attachment-preview-body iframe { display:block; max-width:100%; width:min(560px,60vw); max-height:340px; object-fit:contain; border:0; border-radius:12px; }
+.attachment-preview-body iframe { height:340px; }
+@media(max-width:640px){.attachment-preview-body {max-width:72vw}.attachment-preview-body img,.attachment-preview-body video,.attachment-preview-body iframe {width:64vw}}
+.task-status-pending { color:var(--ocean-teal); outline:1px solid currentColor; }
+
+/* Compact Ocean Glass demonstration assessment controls and question bank. */
+.demo-quiz-header,.assessment-bank-item {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.demo-countdown{border:1px solid rgba(35,125,146,.25);border-radius:14px;padding:10px 14px;display:grid;grid-template-columns:auto auto;align-items:center;gap:2px 8px;min-width:120px}
+.demo-countdown strong{font-variant-numeric:tabular-nums;font-size:24px;line-height:1.1}
+.demo-countdown small{grid-column:2;font-size:11px}.demo-countdown-low{color:var(--ocean-red,#e60023);outline:1px solid currentColor}
+.assessment-bank-list{display:grid;gap:8px;margin:14px 0}.assessment-bank-item{padding:12px 0;border-bottom:1px solid rgba(74,137,158,.2)}
+.assessment-bank-item p,.demo-quiz-header p{font-size:13px;color:var(--ocean-muted);margin:4px 0}
+.demo-option-editor{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.demo-option-editor>label:first-child{flex:1;min-width:140px}.demo-option-editor>label:nth-child(2){display:flex;align-items:center;gap:5px}
+.demo-quiz fieldset:disabled{opacity:.78}.demo-quiz fieldset label{min-height:36px;align-items:center}

@@ -17,3 +17,15 @@
 - Phase 6: projects, versioned submissions, reviews and private storage/quarantine.
 - Phase 7: analytics, notifications, bulk tasks, export and analytics navigation optimization.
 See the individual phases/ reports for actual commit history and evidence.
+
+## Phase 8.9 (unreleased RC)
+
+- Distinct Pending task state and exact filters; expanded analytics averages and exports.
+- Secure bounded file previews and ClamAV scan evidence; admin-only quarantine retry.
+- Migration 0010, 17 FK indexes and new regression/evidence capture.
+- Live vendor, storage and recovery gates remain open.
+
+- Revised Phase 8.9 assessment integration: editable department/milestone banks, 30 starter MCQs, server-side countdown and persisted choices, automatic evaluation on submit or expiry, migrations and provider provenance.
+
+- Release hardening: migration 0012 revokes unnecessary direct Data API table/sequence grants, production remote PostgreSQL requires encryption, ClamAV refuses public and mixed-DNS addresses, and CI includes a real loopback signature test. Added final operator acceptance and backup instructions.
+- Recover from the free-backend cold-start page or initial session timeout with one cancellable read-only retry and actionable loading feedback.

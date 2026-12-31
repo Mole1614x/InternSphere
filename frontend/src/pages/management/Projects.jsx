@@ -6,6 +6,7 @@ import {RedNumber} from '../../components/ocean/WorkTimer.jsx';
 import {useIslandActivities} from '../../features/island/ActivityProvider.jsx';
 import {Heading,Notice,FeedState,Pagination,query,mutation,useManagementFeed,useManagementRequest,errorMessage} from './shared.jsx';
 import {uploadProjectFile,bytesLabel,fileAccept} from '../../features/workspace/projectTransfer.js';
+import {AttachmentPreview} from "./AttachmentPreview.jsx";
 import ProgressBar from '../../components/ocean/ProgressBar.jsx';
 
 const states=['assigned','draft','submitted','under_review','revision_required','approved'];
@@ -68,14 +69,15 @@ function ReviewForm({a,busy,run}){
     <button type="submit" className="ocean-button" disabled={busy||!confirmed}>{({under_review:'Begin review',feedback:'Save feedback',revision_required:'Request revision',approved:'Approve submission'})[current]}</button>
   </form>
 }
-function Versions({a,role,download,remove,busy}){
+function Versions({a,role,download,remove,busy,preview,request,rescan}){
   return <section className="project-versions"><h3>Submission history</h3>{!a.submissions?.length&&<p className="workspace-status">No finalized submissions yet.</p>}{a.submissions?.map(s=><article key={s.id} className="project-version">
     <div className="project-row"><div><strong>Version {s.number}{s.id===a.current?.id?' · Current':''}</strong><p className="workspace-status">{s.submitted_at?dateText(s.submitted_at):'Draft — not submitted'}</p></div><Badge status={s.status}/></div>
     {s.description&&<p>{s.description}</p>}{s.note&&<p className="project-copy">{s.note}</p>}
     {s.repository_url&&<p><a className="text-link" href={s.repository_url} target="_blank" rel="noopener noreferrer">Open repository ↗</a></p>}
-    {s.files?.map(f=><div className="project-file" key={f.id}><FileText size={18}/><div><strong>{f.original_name}</strong><small>{bytesLabel(f.size_bytes)} · {label(f.validation_status)}</small></div>
+    {s.files?.map(f=><div className="project-file" key={f.id}><FileText size={18}/><div><strong>{f.original_name}</strong><small>{bytesLabel(f.size_bytes)} · {label(f.validation_status)}{f.scanned_at?' · Scanned '+dateText(f.scanned_at):''}</small></div>
+      {f.downloadable&&<AttachmentPreview key={a.id+':'+f.id} file={f} path={pathname(role,a.id)+'/files/'+f.id} preview={preview} request={request}/>}
       {f.downloadable&&<button className="outline-button" disabled={busy} onClick={()=>download(f)} aria-label={'Download '+f.original_name}><Download size={16}/> Download</button>}
-      {role==='intern'&&s.status==='draft'&&!a.project.archived_at&&<button className="text-link" disabled={busy} onClick={()=>remove(s,f)} aria-label={'Remove '+f.original_name}>Remove</button>}</div>)}
+      {rescan&&!f.downloadable&&['quarantined','cleared'].includes(f.validation_status)&&<button className="outline-button" disabled={busy} onClick={()=>rescan(f)}>Retry security scan</button>}{role==='intern'&&s.status==='draft'&&!a.project.archived_at&&<button className="text-link" disabled={busy} onClick={()=>remove(s,f)} aria-label={'Remove '+f.original_name}>Remove</button>}</div>)}
     {s.reviews?.map(r=><div key={r.id} className="project-feedback"><strong>{label(r.decision)} · {r.reviewer_name}</strong><small>{dateText(r.created_at)}</small>{r.feedback&&<p>{r.feedback}</p>}</div>)}
     {s.requirements_snapshot?.title&&<details><summary>Requirements at submission</summary>{['title','description','objectives','instructions','deliverables','deadline'].map(k=><p key={k}><strong>{label(k)}:</strong> {s.requirements_snapshot[k]}</p>)}</details>}
   </article>)}</section>
@@ -186,7 +188,7 @@ export default function Projects(){
       {!a.project.archived_at&&!admin&&['assigned','draft','revision_required'].includes(a.status)&&<DraftForm key={a.id+':'+a.current?.id+':'+a.version} a={a} busy={busy} save={body=>act(pathname(role,a.id)+'/draft','POST',body,'Draft saved')}/>}
       {!admin&&!a.project.archived_at&&a.status==='draft'&&<div className="project-draft"><h3>Attachments</h3>
         {!limits?.configured&&<p className="management-notice" role="status">Private file storage is unavailable. You can save a draft or submit an allowed repository link.</p>}
-        {limits?.configured&&<><p className="workspace-status">Up to {limits.max_files} files · {bytesLabel(limits.max_file_bytes)} each · {bytesLabel(limits.max_total_bytes)} total.{limits.quarantine?' Files remain quarantined pending security clearance.':''}</p>
+        {limits?.configured&&<><p className="workspace-status">Up to {limits.max_files} files · {bytesLabel(limits.max_file_bytes)} each · {bytesLabel(limits.max_total_bytes)} total.{limits.quarantine?(limits.scanner_configured?' Files are scanned; failures remain quarantined.':' Files remain quarantined pending security clearance.'):''}</p>
           <label className="project-upload-zone"><UploadCloud size={22}/> Choose files<input type="file" multiple accept={fileAccept} disabled={busy} onChange={e=>{setChosen(Array.from(e.target.files||[]));e.target.value=''}}/></label>
           {chosen.length>0&&<p>{chosen.map(f=>f.name).join(', ')}</p>}
           {uploading&&<div role="status"><p>Uploading {uploading.name} · {uploading.value}%</p><ProgressBar value={uploading.value} label="Upload progress"/><button className="outline-button" onClick={()=>abort.current?.abort()}>Cancel upload</button></div>}
@@ -195,7 +197,7 @@ export default function Projects(){
         <button className="ocean-button" disabled={busy||!submitConfirm||(!a.current.files?.length&&!a.current.repository_url)} onClick={()=>act(pathname(role,a.id)+'/submit','POST',{version:a.version,submission_id:a.current.id,confirm:true},'Project submitted',()=>setSubmitConfirm(false))}>Submit version {a.current.number}</button></div>}
       {admin&&!a.project.archived_at&&['submitted','under_review'].includes(a.status)&&<ReviewForm key={a.id+':'+a.version} a={a} busy={busy} run={body=>act(pathname(role,a.id)+'/review','POST',body,({under_review:'Review started',feedback:'Feedback saved',revision_required:'Revision requested',approved:'Project approved'})[body.decision])}/>}
       {admin&&!a.project.archived_at&&a.status!=='approved'&&<><button className="text-link" onClick={()=>{setExtend(v=>!v);setConfirmed(false);setReason('');setDeadline('')}}>Extend assignment deadline</button>{extend&&<form className="project-draft" onSubmit={e=>{e.preventDefault();act(pathname(role,a.id)+'/deadline','POST',{version:a.version,deadline,reason,confirm:true},'Deadline extended',()=>setExtend(false))}}><div className="management-fields"><label>New deadline<input required type="date" min={a.deadline} value={deadline} onChange={e=>setDeadline(e.target.value)}/></label><label>Reason<input required minLength={5} value={reason} onChange={e=>setReason(e.target.value)}/></label><label className="project-check"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> Confirm extension</label></div><button type="submit" className="ocean-button" disabled={busy||!confirmed}>Extend deadline</button></form>}</>}
-      <Versions a={a} role={role} busy={busy} download={download} remove={(s,f)=>{if(window.confirm('Remove this draft attachment?'))act(pathname(role,a.id)+'/submissions/'+s.id+'/files/'+f.id+'?version='+a.version,'DELETE',undefined,'Attachment removed')}}/>
+      <Versions a={a} role={role} busy={busy} download={download} preview={preview} request={request} rescan={admin&&!preview&&!a.project.archived_at&&limits?.scanner_configured?f=>act(pathname(role,a.id)+'/files/'+f.id+'/rescan','POST',{version:a.version},'Security scan completed'):null} remove={(s,f)=>{if(window.confirm('Remove this draft attachment?'))act(pathname(role,a.id)+'/submissions/'+s.id+'/files/'+f.id+'?version='+a.version,'DELETE',undefined,'Attachment removed')}}/>
       {a.history?.length>0&&<details><summary>Activity history</summary>{a.history.map(h=><p key={h.id}>{label(h.action)} · {dateText(h.created_at)}{h.changes?.reason?' · '+h.changes.reason:''}</p>)}</details>}
       {a.status==='approved'&&<p className="project-approved"><CheckCircle2 size={18}/> Approved — finalized versions remain locked.</p>}
       </GlassCard>}</>}

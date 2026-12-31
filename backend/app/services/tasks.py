@@ -10,12 +10,13 @@ from app.models import TaskAssignment as Task, TaskHistory, InternProfile
 from app.schemas.tasks import TaskPublic, TaskSummary, HistoryPublic
 from app.services.timeline import organization_today
 
-OPEN = ("not_started", "in_progress", "blocked")
+OPEN = ("not_started", "in_progress", "pending", "blocked")
 TERMINAL = ("completed", "cancelled")
 TRANSITIONS = {
-    "not_started": {"in_progress", "completed"},
-    "in_progress": {"blocked", "completed"},
-    "blocked": {"in_progress"},
+    "not_started": {"in_progress", "pending", "completed"},
+    "in_progress": {"pending", "blocked", "completed"},
+    "pending": {"in_progress", "blocked", "completed"},
+    "blocked": {"in_progress", "pending"},
 }
 
 def overdue(today):
@@ -174,7 +175,7 @@ def change_status(db, actor, task_id, payload):
 
 def summarize(db, filters, today):
     conditions = {status: Task.status == status for status in ("not_started", "in_progress", "blocked", "completed", "cancelled")}
-    conditions.update(pending=Task.status.in_(OPEN), overdue=overdue(today),
+    conditions.update(pending=Task.status.in_(OPEN), pending_status=Task.status == "pending", overdue=overdue(today),
                       due_soon=Task.status.in_(OPEN) & Task.due_date.between(today, today + timedelta(days=2)))
     counts = db.execute(select(func.count().label("total"), *[
         func.count().filter(condition).label(key) for key, condition in conditions.items()

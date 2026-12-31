@@ -31,7 +31,10 @@ def materialize(db,user):
         for h in db.scalars(stmt.where(model.created_at>=cutoff,~exists).order_by(model.id).limit(250)):
             title=labels.get(h.action)
             if condition and not condition(h):continue
+            if title and cat=="assessments" and h.action=="completed" and h.changes.get("provider_mode")=="demo":title="Demonstration assessment result available"
             if title:add(key+str(h.id),cat,title,entity(h),h.created_at,priority=1 if h.action in ("revision_required","provider_failure") else 2)
+    from app.services.assessments import expire_due
+    expire_due(db,intern_id=None if admin else user.id)
     if not admin:
         profile=user.intern_profile
         if not profile:return
@@ -40,7 +43,7 @@ def materialize(db,user):
             TaskHistory,"tasks",TASK|{"status_changed":"Task completed"},lambda h:h.task_id)
         history(select(AssessmentHistory).join(AssessmentSchedule).where(AssessmentSchedule.intern_profile_id==profile.id,AssessmentHistory.action.in_(ASSESS)),
             AssessmentHistory,"assessments",ASSESS,lambda h:h.schedule_id,
-            lambda h:not (h.action=="completed" and h.changes.get("provider_mode")=="demo" and meriton.adapter().mode!="demo"))
+            lambda h:not (h.action=="completed" and h.changes.get("provider_mode")!=meriton.adapter().mode))
         history(select(ProjectHistory).join(ProjectAssignment,ProjectHistory.assignment_id==ProjectAssignment.id).where(
             ProjectAssignment.intern_profile_id==profile.id,ProjectHistory.action.in_(PROJECT)),ProjectHistory,"projects",PROJECT,lambda h:h.assignment_id)
         history(select(WorkHistory).where(WorkHistory.intern_user_id==user.id,WorkHistory.action.in_(WORK)),
@@ -53,7 +56,7 @@ def materialize(db,user):
                     label="overdue" if delta<0 else "due today" if delta==0 else "approaching"
                     add(f"deadline:{cat}:{id}:{day}:{label}",cat,f"{title} {label}",id,priority=1 if delta<=0 else 2,
                         message=f"Deadline: {day}",optional=True)
-            for row in db.scalars(select(TaskAssignment).where(TaskAssignment.intern_user_id==user.id,TaskAssignment.status.in_(("not_started","in_progress","blocked")),
+            for row in db.scalars(select(TaskAssignment).where(TaskAssignment.intern_user_id==user.id,TaskAssignment.status.in_(("not_started","in_progress","pending","blocked")),
                 TaskAssignment.due_date<=today+timedelta(days=threshold)).limit(500)):
                 deadline("tasks",row.id,row.due_date,"Task")
             for row in db.scalars(select(AssessmentSchedule).where(AssessmentSchedule.intern_profile_id==profile.id,AssessmentSchedule.status=="scheduled",
@@ -72,6 +75,9 @@ def materialize(db,user):
             if work.eligible(profile,yesterday) and policy and work.working_day(policy,yesterday) and not work.get_record(db,user.id,yesterday):
                 add(f"missing-attendance:{yesterday}","work","Attendance requires attention",None,priority=1,message=f"No attendance record for {yesterday}.",optional=True)
     else:
+        history(select(AssessmentHistory).where(AssessmentHistory.action=="completed"),
+            AssessmentHistory,"assessments",{"completed":"Assessment result available"},lambda h:h.schedule_id,
+            lambda h:h.changes.get("provider_mode")==meriton.adapter().mode)
         history(select(ProjectHistory).where(ProjectHistory.action.in_(("submitted","resubmitted"))),
             ProjectHistory,"projects",{"submitted":"Project submitted for review","resubmitted":"Revised project submitted"},lambda h:h.assignment_id)
         for row in db.scalars(select(WorkSession).where(WorkSession.check_out.is_(None),WorkSession.cutoff_at<=now).limit(250)):

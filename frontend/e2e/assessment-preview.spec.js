@@ -1,21 +1,18 @@
 import {expect,test} from '@playwright/test';
 test('intern demo assessment transitions from launch to evaluated score, responsive',async({page})=>{
   await page.goto('/preview/intern/assessments');
-  await expect(page.getByText(/Fictional demonstration provider/)).toBeVisible();
+  await expect(page.getByText(/Demonstration assessment provider/)).toBeVisible();
   const card=page.locator('.assessment-card').filter({has:page.getByRole('heading',{name:'Assessment 01',exact:true})});
   await card.getByRole('button',{name:'View details'}).click();
   const detail=page.getByLabel('Assessment details');
   await detail.getByRole('button',{name:'Start assessment'}).click();
-  await expect(detail.getByRole('heading',{name:'Fictional demonstration quiz'})).toBeVisible();
+  await expect(detail.getByRole('heading',{name:'Demonstration assessment'})).toBeVisible();
   await detail.getByLabel('GET',{exact:true}).check();
   await detail.getByLabel('WHERE',{exact:true}).check();
   await detail.getByLabel('True',{exact:true}).check();
   await detail.getByRole('button',{name:'Submit demonstration'}).click();
-  await detail.getByRole('button',{name:'Check evaluation'}).click();
-  await expect(detail.getByText('Evaluation pending. Check again later.',{exact:true})).toBeVisible();
-  await detail.getByRole('button',{name:'Check evaluation'}).click();
   await expect(detail.locator('.assessment-score')).toHaveText('100%');
-  await expect(detail.getByText('Fictional demo result',{exact:true})).toBeVisible();
+  await expect(detail.getByText('Demonstration result · Not Meriton verified',{exact:true})).toBeVisible();
   await page.setViewportSize({width:360,height:800});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
@@ -36,4 +33,19 @@ test('admin demo exception requires confirmation and keeps original date',async(
   await expect(page.locator('.assessment-card')).toHaveCount(1);
   await page.setViewportSize({width:360,height:800});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test('admin creates a bank for an exact milestone and makes audited edits',async({page})=>{
+  await page.goto('/preview/admin/assessments');
+  await page.getByRole('button',{name:'Manage question banks'}).click();
+  await expect(page.getByRole('heading',{name:'Demonstration question banks'})).toBeVisible();
+  await page.getByRole('button',{name:'New assessment'}).click();
+  await page.getByLabel('Question bank department').selectOption({label:'Artificial Intelligence'});
+  await page.getByLabel('Milestone number (0 = default)').fill('2');
+  await page.getByLabel('Assessment title').fill('Preview milestone assessment');
+  await page.getByLabel('Duration (minutes)').fill('2');
+  await page.getByLabel('Question prompt').fill('Which answer is correct?');
+  for(let i=1;i<=4;i++)await page.getByLabel('Option '+i,{exact:true}).fill('Option '+i);
+  await page.getByRole('button',{name:'Save assessment'}).click();
+  await expect(page.getByText('Preview milestone assessment',{exact:true})).toBeVisible();
 });

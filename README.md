@@ -27,7 +27,7 @@ Ocean Glass: cool icy-blue surfaces, teal accents, subtle glass ribbons, an expa
 
 For the implementation history, technology choices, diagrams and next-phase roadmap, see [Phase 1 documentation](phases/Phase-1.md) and the [advanced Dynamic Island architecture](docs/dynamic-island.md).
 
-The application is being implemented incrementally. The FastAPI service and PostgreSQL connectivity are implemented. The initial identity and organization models and Alembic migration are implemented. The React/Vite/Tailwind foundation, real API connection check and interactive Ocean Glass workspace design previews are implemented. The backend now includes JWT login, Argon2id passwords, role and ownership dependencies, first-login password change, token revocation, and administrator password reset. The browser login, mandatory first-login password change, logout and protected role-specific workspaces are implemented. Phases 2–7 connect the business modules; Phase 8 strengthens production readiness. The official Meriton integration and production malware scanner remain external prerequisites.
+The application is being implemented incrementally. The FastAPI service and PostgreSQL connectivity are implemented. The initial identity and organization models and Alembic migration are implemented. The React/Vite/Tailwind foundation, real API connection check and interactive Ocean Glass workspace design previews are implemented. The backend now includes JWT login, Argon2id passwords, role and ownership dependencies, first-login password change, token revocation, and administrator password reset. The browser login, mandatory first-login password change, logout and protected role-specific workspaces are implemented. Phases 2–7 connect the business modules; Phase 8 strengthens production readiness. The current release uses the client-permitted timed demonstration assessment provider; the genuine Meriton connection is deferred. Production storage, a trusted malware scanner and safe promotion remain release gates.
 
 ### Start PostgreSQL (Docker Desktop / Compose)
 
@@ -152,12 +152,12 @@ Admins can filter schedules, reschedule or bypass unattempted milestones with
 confirmed reasons, view audit history and retry supported synchronisation.
 The dashboard and Dynamic Island use backend-derived assessment state.
 
-**Real Meriton AI integration is blocked** until official authorized API
-documentation and credentials are available. The default provider is disabled.
-Only in a separate **loopback** disposable database (see Phase 6 configuration),
-set `APP_ENV=test`, `MERITON_MODE=demo` and `MERITON_DEMO_ENABLED=true` to exercise the clearly labeled local demonstration
-workflow. Demo scores are not Meriton AI results. See [Phase 5](phases/Phase-5.md)
-for architecture, API, policy, test evidence and Phase 6 roadmap.
+**Current release:** `ASSESSMENT_PROVIDER=demo` enables the fully functional
+department MCQ engine after migrations and deployment approval. No official Meriton AI
+API is required for this client-permitted release. Actual answers are saved and
+evaluated on the server; results are explicitly demonstration records. The future
+Meriton provider remains reserved and unavailable until authorized integration.
+See [assessment provider](docs/assessment-provider.md) and [Phase 5](phases/Phase-5.md).
 
 ## Phase 6 — Projects and versioned submissions
 
@@ -197,3 +197,11 @@ calculation rules, architecture, endpoints, tests and known limitations.
 | 6 | Project workspace, secure uploads, versions and administrative reviews |
 | 7 | Individual and organization analytics, reporting, persistent notifications and push |
 | 8 | Deployment, security hardening, optimization and submission documentation |
+
+## Final closure candidate
+
+See [Phase 8.9](phases/Phase-8.9.md) for the client traceability, demonstration walkthrough, release gates and operator configuration. This remains a release candidate; production private storage/scanning and recovery acceptance are not verified. Genuine Meriton integration is out of current scope.
+
+The owner-approved current assessment solution is the operational, timed MCQ demonstration provider. See [assessment provider](docs/assessment-provider.md) for configuration, admin/ intern workflow, provenance and future Meriton contract boundary.
+
+Final operator setup, backup procedure, scope and release classification: [Phase 8.9 release acceptance](docs/release-acceptance.md).

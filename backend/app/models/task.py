@@ -7,11 +7,11 @@ from uuid import UUID as PythonUUID
 from app.db.base import Base
 from app.models.identity import TimestampMixin, User, Department, InternProfile
 
-STATUSES = ("not_started", "in_progress", "blocked", "completed", "cancelled")
+STATUSES = ("not_started", "in_progress", "pending", "blocked", "completed", "cancelled")
 PRIORITIES = ("low", "medium", "high", "urgent")
 PERIODS = ("morning", "evening")
 ACTIONS = ("created", "edited", "reassigned", "status_changed", "remarked", "cancelled")
-STATUS_SQL = "'not_started','in_progress','blocked','completed','cancelled'"
+STATUS_SQL = "'not_started','in_progress','pending','blocked','completed','cancelled'"
 
 class TaskAssignment(TimestampMixin, Base):
     __tablename__ = "task_assignments"
@@ -57,6 +57,7 @@ class TaskAssignment(TimestampMixin, Base):
 class TaskHistory(Base):
     __tablename__ = "task_history"
     __table_args__ = (
+        Index('ix_task_history_fk_actor_id', 'actor_id'),
         CheckConstraint(f"previous_status IS NULL OR previous_status IN ({STATUS_SQL})", name="valid_previous_status"),
         CheckConstraint(f"new_status IN ({STATUS_SQL})", name="valid_new_status"),
         CheckConstraint("action IN ('created','edited','reassigned','status_changed','remarked','cancelled')", name="valid_action"),

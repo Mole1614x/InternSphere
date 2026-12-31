@@ -203,3 +203,18 @@ def test_deadline_crosses_indian_midnight(workspace, monkeypatch):
     assert c.get(INTERN+"/"+str(task["id"]),headers=i).json()["overdue"] is False
     monkeypatch.setattr(clock,"datetime",After)
     assert c.get(INTERN+"/"+str(task["id"]),headers=i).json()["overdue"] is True
+
+def test_explicit_pending_filter_history_and_summary(workspace):
+    c,a,i,o,ids,deps,today=workspace
+    task=create(workspace)
+    create(workspace,title="Other open task")
+    path=INTERN+"/"+str(task["id"])
+    assert c.patch(path+"/status",headers=i,json={"version":1,"status":"pending","remarks":"Waiting for review"}).status_code==200
+    assert c.get(INTERN,headers=i,params={"status":"pending"}).json()["total"]==1
+    assert c.get(INTERN,headers=i,params={"status":"open"}).json()["total"]==2
+    assert c.get(ADMIN,headers=a,params={"status":"pending","intern_user_id":ids[0]}).json()["total"]==1
+    summary=c.get(INTERN+"/summary",headers=i).json()
+    assert summary["pending_status"]==1 and summary["pending"]==2
+    assert c.patch(path+"/status",headers=o,json={"version":2,"status":"in_progress"}).status_code==404
+    assert c.patch(path+"/status",headers=i,json={"version":2,"status":"in_progress"}).status_code==200
+    assert c.get(path+"/history",headers=i).json()["items"][0]["previous_status"]=="pending"

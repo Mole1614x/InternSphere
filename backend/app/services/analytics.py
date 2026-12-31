@@ -94,13 +94,17 @@ def attendance_metrics(rows):
                 attendance_coverage=ratio(len(resolved),denominator), missing=missing,
                 productive_seconds=productive,break_seconds=sum(r["break_seconds"] for r in historical),
                 target_seconds=target, target_percentage=ratio(productive,target),
+                expected_working_days=sum(r["working_day"] and r["attendance_status"]!="non_working" for r in historical),
+                recorded_attendance_days=len(recorded),
+                average_scheduled_day_seconds=round(sum(r["productive_seconds"] for r in applicable)/denominator,2) if denominator else None,
+                average_recorded_day_seconds=round(sum(r["productive_seconds"] for r in recorded)/len(recorded),2) if recorded else None,
                 average_daily_seconds=round(productive/len(recorded),2) if recorded else None,
                 targets_met=sum(r["target_met"] for r in applicable),
                 attention=sum(r["requires_attention"] for r in historical))
 
 def task_metrics(rows):
     total=len(rows); completed=sum(r["status"]=="completed" for r in rows)
-    return dict(total=total,completed=completed,pending=total-completed,
+    return dict(total=total,completed=completed,pending=total-completed,pending_status=sum(r["status"]=="pending" for r in rows),
         in_progress=sum(r["status"]=="in_progress" for r in rows),blocked=sum(r["status"]=="blocked" for r in rows),
         overdue=sum(r["overdue"] for r in rows),completion_percentage=ratio(completed,total))
 
@@ -113,7 +117,7 @@ def assessment_metrics(rows):
         overdue=sum(r["status"]=="overdue" for r in rows),
         evaluation_pending=sum(r["status"] in ("submitted","evaluation_pending") for r in rows),
         provider_failures=sum(r["provider_failed"] for r in rows),
-        demo_excluded=sum(r["demo_excluded"] for r in rows),completion_percentage=ratio(len(completed),len(applicable)),
+        demo_excluded=sum(r["demo_excluded"] for r in rows),other_provider_excluded=sum(r.get("other_provider_excluded",False) for r in rows),completion_percentage=ratio(len(completed),len(applicable)),
         evaluated=len(scores),average_percentage=round(sum(scores)/len(scores),2) if scores else None,
         highest_percentage=max(scores) if scores else None)
 
@@ -124,8 +128,12 @@ def project_metrics(rows):
         revision_required=sum(r["status"]=="revision_required" for r in rows),
         overdue=sum(r["overdue"] for r in rows),completion_percentage=ratio(approved,len(rows)))
 
-def summaries(attendance,tasks,assessments,projects):
-    return dict(attendance=attendance_metrics(attendance),tasks=task_metrics(tasks),
+def summaries(attendance,tasks,assessments,projects,eligible_interns=None):
+    metrics=attendance_metrics(attendance)
+    if eligible_interns is not None:
+        metrics["eligible_interns"]=eligible_interns
+        metrics["average_per_intern_seconds"]=round(metrics["productive_seconds"]/eligible_interns,2) if eligible_interns else None
+    return dict(attendance=metrics,tasks=task_metrics(tasks),
                 assessments=assessment_metrics(assessments),projects=project_metrics(projects))
 
 def collect(db, *, owner=None, department_id=None, intern_id=None, start=None, end=None,
@@ -156,6 +164,8 @@ def collect(db, *, owner=None, department_id=None, intern_id=None, start=None, e
                  title=t.title,date=t.scheduled_date,deadline=t.due_date,status=t.status,
                  completed_at=t.completed_at,overdue=t.due_date<today and t.status!="completed")
         if not task_status or row["status"]==task_status: tasks.append(row)
+    from app.services.assessments import expire_due
+    if wants("assessments"):expire_due(db,intern_id=owner)
     assessments=[]; demo=meriton.adapter().mode=="demo"
     stmt=select(AssessmentSchedule).options(selectinload(AssessmentSchedule.attempts).joinedload(AssessmentAttempt.result)).where(
         AssessmentSchedule.intern_profile_id.in_(pid),AssessmentSchedule.scheduled_date.between(start,end),
@@ -165,7 +175,7 @@ def collect(db, *, owner=None, department_id=None, intern_id=None, start=None, e
         if not p.joining_date<=a.scheduled_date<=p.end_date: continue
         attempt=a.attempts[-1] if a.attempts else None
         result=attempt.result if attempt else None
-        excluded=bool(attempt and attempt.provider_mode=="demo" and not demo and a.status!="bypassed")
+        excluded=bool(attempt and attempt.provider_mode==("real" if demo else "demo") and a.status!="bypassed")
         state=a.status
         if excluded:
             state="scheduled"  # fictional execution never satisfies an operational obligation
@@ -173,7 +183,7 @@ def collect(db, *, owner=None, department_id=None, intern_id=None, start=None, e
         score=float(result.percentage) if result and result.percentage is not None and not excluded and result.provider_mode==("demo" if demo else "real") else None
         row=dict(id=a.id,title=f"Assessment {a.sequence}",intern_user_id=u.id,intern_name=u.full_name,
                  department_id=p.department_id,date=a.scheduled_date,status=state,score=score,
-                 provider=attempt.provider_mode if attempt else None,demo_excluded=excluded,
+                 provider=attempt.provider_mode if attempt else None,demo_excluded=bool(excluded and attempt.provider_mode=="demo"),other_provider_excluded=bool(excluded and attempt.provider_mode=="real"),
                  provider_failed=bool(attempt and attempt.sync_status=="failed" and not excluded))
         if not assessment_status or row["status"]==assessment_status: assessments.append(row)
     projects=[]
@@ -207,13 +217,16 @@ def collect(db, *, owner=None, department_id=None, intern_id=None, start=None, e
         for row in rows: dept_groups[row["department_id"]][i].append(row)
     dept_profiles=defaultdict(list)
     for p in profiles: dept_profiles[p["department_id"]].append(p)
+    def eligible(ps):
+        return sum(p["joining_date"]<=end and p["end_date"]>=start for p in ps)
     departments=[dict(id=d,name=ps[0]["department"],total=len(ps),
+                      active_accounts=sum(p["active"] for p in ps),inactive_accounts=sum(not p["active"] for p in ps),
                       active=sum(p["active"] and p["internship_status"]=="ongoing" for p in ps),
-                      **summaries(*dept_groups[d])) for d,ps in sorted(dept_profiles.items())]
+                      **summaries(*dept_groups[d],eligible_interns=eligible(ps))) for d,ps in sorted(dept_profiles.items())]
     return dict(start=start,end=end,period=period,organization_date=today,timezone=work.get_settings().organization_timezone,
                 score_provider="demo" if demo else "real (when evaluated)",
                 profiles=profiles,organization=dict(total=len(profiles),active=sum(p["active"] and p["internship_status"]=="ongoing" for p in profiles),
-                    inactive=sum(not p["active"] for p in profiles),completed=sum(p["internship_status"]=="completed" for p in profiles),
+                    active_accounts=sum(p["active"] for p in profiles),inactive=sum(not p["active"] for p in profiles),completed=sum(p["internship_status"]=="completed" for p in profiles),
                     approaching_completion=sum(p["active"] and 0<=(p["end_date"]-today).days<=7 for p in profiles)),
-                summary=summaries(att,tasks,assessments,projects),departments=departments,trends=trends,
+                summary=summaries(att,tasks,assessments,projects,eligible_interns=eligible(profiles)),departments=departments,trends=trends,
                 records=records,record_totals=record_totals)

@@ -3,8 +3,8 @@ import { useAuth } from '../auth/AuthProvider.jsx';
 import { previewRequest } from '../workspace/previewOrganization.js';
 
 export function validTaskSnapshot(s) {
-  const valid = x => x && ['total','not_started','in_progress','blocked','completed','cancelled','pending','overdue','due_soon'].every(k=>Number.isSafeInteger(x[k])&&x[k]>=0)
-    && x.total===x.not_started+x.in_progress+x.blocked+x.completed+x.cancelled
+  const valid = x => x && ['total','not_started','in_progress','blocked','completed','cancelled','pending','pending_status','overdue','due_soon'].every(k=>Number.isSafeInteger(x[k])&&x[k]>=0)
+    && x.total===x.not_started+x.in_progress+x.pending_status+x.blocked+x.completed+x.cancelled
     && Number.isFinite(x.completion_percentage)&&x.completion_percentage>=0&&x.completion_percentage<=100;
   return s&&valid(s.summary)&&valid(s.today_summary)&&Array.isArray(s.today_tasks)&&Array.isArray(s.events)&&
     typeof s.organization_date==='string'&&s.events.every(e=>Number.isSafeInteger(e.id)&&Number.isSafeInteger(e.task_id)&&typeof e.action==='string');

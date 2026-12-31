@@ -10,7 +10,7 @@ export const internPreview = {
     { id: 2, title: 'Train classification model', status: 'In Progress', period: 'Morning' },
     { id: 3, title: 'Prepare project documentation', status: 'Not Started', period: 'Evening' },
   ],
-  next: { title: 'Meriton AI – Assessment 02', milestone: 'Day 30', timing: 'In 9 days' },
+  next: { title: 'Demonstration – Assessment 02', milestone: 'Day 30', timing: 'In 9 days' },
 };
 
 export const adminPreview = {

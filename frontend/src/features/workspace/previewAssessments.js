@@ -1,11 +1,17 @@
 // Isolated, ephemeral design-preview adapter; never called by production routes.
 const states=['upcoming','due','overdue','in_progress','submitted','evaluation_pending','completed','bypassed'];
-const questions=[
-  {id:0,prompt:'Which HTTP method normally retrieves a resource?',options:['POST','GET','DELETE']},
-  {id:1,prompt:'Which SQL clause filters rows before grouping?',options:['WHERE','ORDER BY','SELECT']},
-  {id:2,prompt:'Which value is a Python boolean?',options:["'true'","42","True"]},
+// These preview-only questions are intentionally DIFFERENT from the server's seeded bank.
+// No production answer keys are shipped in the frontend bundle.
+const examples=[
+  ['Artificial Intelligence',[['Which method normally retrieves a resource?',['POST','GET','DELETE'],1],['Which SQL clause filters rows before grouping?',['WHERE','ORDER BY','SELECT'],0],['Which value is a Python boolean?',["'true'","42","True"],2]]],
+  ['Chip Design',[['Which representation uses base two?',['Decimal','Binary','Octal'],1],['What does PCB stand for?',['Printed circuit board','Program code buffer','Parallel clock binary'],0],['Which tool verifies logic behavior?',['Spreadsheet','Browser','Simulator'],2]]],
+  ['Quantum Computing',[['Which number can represent an amplitude?',['Only a date','Complex number','Only text'],1],['What is a quantum circuit composed of?',['Gates and qubits','SQL tables','Invoices'],0],['Which operation reads a classical outcome?',['Sorting','Filtering','Measurement'],2]]],
+  ['Data Science',[['Which library commonly works with tabular Python data?',['CSS','Pandas','HTML'],1],['Which file often stores comma-delimited records?',['CSV','PNG','MP3'],0],['What can a model evaluation use?',['Logo','Color palette','Held-out examples'],2]]],
+  ['Data Analytics',[['Which aggregate gives an arithmetic mean?',['MIN','AVG','COUNT'],1],['Which language queries relational records?',['SQL','CSS','PNG'],0],['Which item identifies a row uniquely?',['Repeated comment','Wallpaper','Primary key'],2]]],
+  ['Business Development',[['Which document summarizes an offer?',['Compiler','Proposal','Pixel'],1],['What can customer interviews clarify?',['Customer needs','Memory allocation','SQL indexes'],0],['What tool can organize prospect interactions?',['Image editor','Audio player','CRM'],2]]],
 ];
-const saved=new Map(),events=[];let eventId=1;
+const templates=examples.map(([title,qs],i)=>({id:i+1,department_id:i+1,sequence:0,title:title+' — sample assessment',duration_seconds:900,version:1,questions:qs.map(([prompt,options,correct_index])=>({prompt,options,correct_index}))}));
+const saved=new Map(),snapshots=new Map(),changes=new Map(),events=[];let eventId=1,templateId=7;
 const now=()=>new Date().toISOString();
 const response=data=>({data:structuredClone(data),status:200});
 function audit(a,action,admin,reason=null,changes={}){
@@ -25,7 +31,31 @@ export function previewAssessmentRequest(path,options,interns,calendar,paginated
     a.can_sync=['submitted','evaluation_pending'].includes(a.status);a.can_exception=!a.attempt&&['upcoming','due','overdue'].includes(a.status);
     saved.set(a.id,a);return a;
   }));}
+  function finalize(a,automatic=false){
+    const snap=snapshots.get(a.id);
+    const score=snap.answers.filter((v,i)=>v===snap.questions[i].correct_index).length;
+    a.status=a.attempt.status='completed';a.attempt.version++;a.version++;
+    a.attempt.submitted_at=automatic?a.attempt.deadline_at:now();a.attempt.completed_at=now();
+    audit(a,'submitted',false,automatic?'Time expired; saved answers submitted automatically.':null);
+    a.attempt.result={provider_mode:'demo',source:'fictional_demo',obtained_score:score,maximum_score:snap.questions.length,
+      percentage:Math.round(score/snap.questions.length*10000)/100,feedback:'Demonstration score, not verified by Meriton AI.',evaluated_at:now()};
+    audit(a,'completed',false,null,{provider_mode:'demo',automatic});
+  }
+  if(admin&&url.pathname.includes('/assessments/templates')){
+    const match=url.pathname.match(/templates(?:\/(\d+))?(?:\/(history))?$/),id=Number(match?.[1]),method=options.method||'GET';
+    if(match?.[2])return response(changes.get(id)||[]);
+    if(method==='GET')return response(paginated(templates.filter(t=>!p.get('department_id')||String(t.department_id)===p.get('department_id')),p));
+    if(!body.questions?.length||body.questions.some(q=>q.prompt.trim().length<5||q.options.some(o=>!o.trim())||new Set(q.options).size!==q.options.length||q.correct_index>=q.options.length)||body.duration_seconds<60||body.duration_seconds>10800)throw Error('Provide valid questions, options and duration.');
+    const old=id?templates.find(t=>t.id===id):null;
+    if(id&&(!old||old.version!==body.version))throw Error('Definition changed. Refresh and retry.');
+    if(!id&&templates.some(t=>t.department_id===body.department_id&&t.sequence===body.sequence))throw Error('Definition already exists.');
+    const t={...body,id:id||templateId++,version:old?old.version+1:1,updated_at:now()};if(old)templates.splice(templates.indexOf(old),1,t);else templates.push(t);
+    changes.set(t.id,[{id:eventId++,actor_id:0,version:t.version,created_at:now()},...(changes.get(t.id)||[])]);
+    return response(t);
+  }
   const all=rows();
+  for(const a of all)if(a.attempt?.status==='in_progress'&&a.attempt.deadline_at&&Date.parse(a.attempt.deadline_at)<=Date.now())finalize(a,true);
+  rows();
   if(url.pathname.endsWith('/dashboard')){
     const x=Object.fromEntries(states.map(s=>[s,all.filter(a=>a.status===s).length])),applicable=all.length-x.bypassed;
     const scores=all.flatMap(a=>a.attempt?.result?[a.attempt.result.percentage]:[]);
@@ -45,15 +75,21 @@ export function previewAssessmentRequest(path,options,interns,calendar,paginated
   if(!a)throw Error('Assessment not found.');
   if(!action)return response({...a,attempts:a.attempt?[a.attempt]:[]});
   if(action==='launch'&&!admin&&a.can_launch){
-    if(!a.attempt){a.attempt={id:a.id,number:1,status:'in_progress',version:1,provider_mode:'demo',sync_status:'ready',launched_at:now(),result:null};a.status='in_progress';a.version++;audit(a,'launched',false);}
-    return response({assessment:a,launch_url:'/intern/assessments',questions});
+    if(!a.attempt){
+      const t=templates.find(t=>t.department_id===a.department_id&&t.sequence===a.sequence)||templates.find(t=>t.department_id===a.department_id&&t.sequence===0);
+      if(!t)throw Error('No assessment definition configured.');
+      snapshots.set(a.id,{questions:structuredClone(t.questions),answers:t.questions.map(()=>null)});
+      a.attempt={id:a.id,number:1,status:'in_progress',version:1,provider_mode:'demo',sync_status:'ready',launched_at:now(),deadline_at:new Date(Date.now()+t.duration_seconds*1000).toISOString(),title:t.title,question_count:t.questions.length,result:null};a.status='in_progress';a.version++;audit(a,'launched',false);
+    }
+    const snap=snapshots.get(a.id);
+    return response({assessment:a,launch_url:'/intern/assessments',questions:snap.questions.map((q,i)=>({id:i,prompt:q.prompt,options:q.options})),answers:snap.answers,server_now:now()});
   }
-  if(action==='demo-submit'&&!admin&&a.attempt?.status==='in_progress'&&body.attempt_id===a.attempt.id&&body.version===a.attempt.version&&body.answers?.length===3&&body.answers.every(i=>Number.isInteger(i)&&i>=0&&i<=2)){
-    a.demoScore=body.answers.filter((v,i)=>v===[1,0,2][i]).length;a.status=a.attempt.status='submitted';a.attempt.version++;a.version++;audit(a,'submitted',false);
-  }else if(action==='sync'&&a.can_sync){
-    if(a.status==='submitted'){a.status=a.attempt.status='evaluation_pending';audit(a,'evaluation_pending',admin);}
-    else{a.status=a.attempt.status='completed';a.attempt.result={provider_mode:'demo',obtained_score:a.demoScore,maximum_score:3,percentage:Math.round(a.demoScore/3*10000)/100,feedback:'Fictional demonstration evaluation. Not a Meriton AI result.',evaluated_at:now()};audit(a,'completed',admin);}
-    a.version++;a.attempt.version++;
+  if(['demo-submit','demo-save'].includes(action)&&!admin&&a.attempt?.status==='completed')return response(a);
+  if(['demo-submit','demo-save'].includes(action)&&!admin&&a.attempt?.status==='in_progress'&&body.attempt_id===a.attempt.id&&body.version===a.attempt.version){
+    const snap=snapshots.get(a.id);
+    if(body.answers?.length!==snap.questions.length||body.answers.some((v,i)=>v!==null&&(!Number.isInteger(v)||v<0||v>=snap.questions[i].options.length)))throw Error('Invalid demonstration answers.');
+    snap.answers=body.answers;
+    if(action==='demo-submit')finalize(a);else a.attempt.version++;
   }else if(admin&&['reschedule','bypass'].includes(action)&&a.can_exception&&body.version===a.version&&body.confirmed&&body.reason?.trim().length>=5){
     const u=interns.find(u=>u.id===a.intern_user_id),old=a.scheduled_date;
     if(action==='reschedule'){

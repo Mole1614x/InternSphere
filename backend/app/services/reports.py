@@ -33,7 +33,7 @@ def table(data,kind):
         columns=["name","department","joining_date","end_date","total_days","current_day","remaining_days","progress_percentage","internship_status","active"]
         rows=data["profiles"]
         if kind=="intern":
-            columns+=["attendance_percentage","attendance_coverage","productive_seconds","task_completion","assessment_completion","average_score","project_completion"]
+            columns+=["attendance_percentage","attendance_coverage","productive_seconds","average_scheduled_day_seconds","average_recorded_day_seconds","pending_tasks","task_completion","assessment_completion","average_score","project_completion"]
             groups={}
             for key,items in records.items():
                 for item in items:groups.setdefault(item["intern_user_id"],{"attendance":[],"tasks":[],"assessments":[],"projects":[]})[key].append(item)
@@ -42,13 +42,13 @@ def table(data,kind):
                 g=groups.get(profile["id"],{"attendance":[],"tasks":[],"assessments":[],"projects":[]})
                 m=summaries(g["attendance"],g["tasks"],g["assessments"],g["projects"])
                 expanded.append(profile|dict(attendance_percentage=m["attendance"]["attendance_percentage"],attendance_coverage=m["attendance"]["attendance_coverage"],
-                    productive_seconds=m["attendance"]["productive_seconds"],task_completion=m["tasks"]["completion_percentage"],assessment_completion=m["assessments"]["completion_percentage"],
+                    productive_seconds=m["attendance"]["productive_seconds"],average_scheduled_day_seconds=m["attendance"]["average_scheduled_day_seconds"],average_recorded_day_seconds=m["attendance"]["average_recorded_day_seconds"],pending_tasks=m["tasks"]["pending_status"],task_completion=m["tasks"]["completion_percentage"],assessment_completion=m["assessments"]["completion_percentage"],
                     average_score=m["assessments"]["average_percentage"],project_completion=m["projects"]["completion_percentage"]))
             rows=expanded
     elif kind=="department":
-        columns=["name","total","active","attendance_percentage","attendance_coverage","productive_seconds","task_completion","assessment_completion","project_completion"]
-        rows=[dict(name=d["name"],total=d["total"],active=d["active"],attendance_percentage=d["attendance"]["attendance_percentage"],
-                   attendance_coverage=d["attendance"]["attendance_coverage"],productive_seconds=d["attendance"]["productive_seconds"],
+        columns=["name","total","active","active_accounts","inactive_accounts","attendance_percentage","attendance_coverage","productive_seconds","average_per_intern_seconds","average_scheduled_day_seconds","average_recorded_day_seconds","pending_tasks","task_completion","assessment_completion","project_completion"]
+        rows=[dict(name=d["name"],total=d["total"],active=d["active"],active_accounts=d["active_accounts"],inactive_accounts=d["inactive_accounts"],attendance_percentage=d["attendance"]["attendance_percentage"],
+                   attendance_coverage=d["attendance"]["attendance_coverage"],productive_seconds=d["attendance"]["productive_seconds"],average_per_intern_seconds=d["attendance"]["average_per_intern_seconds"],average_scheduled_day_seconds=d["attendance"]["average_scheduled_day_seconds"],average_recorded_day_seconds=d["attendance"]["average_recorded_day_seconds"],pending_tasks=d["tasks"]["pending_status"],
                    task_completion=d["tasks"]["completion_percentage"],assessment_completion=d["assessments"]["completion_percentage"],
                    project_completion=d["projects"]["completion_percentage"]) for d in data["departments"]]
     else: raise HTTPException(422,"Unsupported report type.")

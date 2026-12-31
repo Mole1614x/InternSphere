@@ -39,3 +39,5 @@ media/
 # Browser test output
 playwright-report/
 test-results/
+
+frontend/phase89-screenshots/

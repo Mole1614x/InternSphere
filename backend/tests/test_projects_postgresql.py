@@ -101,10 +101,16 @@ def test_complete_file_revision_approval(projects):
     assert first["downloadable"] and "storage_key" not in first
     assert c.get(path+f"/files/{fid}",headers=o).status_code==404
     assert c.get(admin+f"/files/{fid}",headers=a).status_code==404
+    assert c.get(admin+f"/files/{fid}/preview",headers=a).status_code==404
+    assert c.get(path+f"/files/{fid}/preview",headers=o).status_code==404
+    preview=c.get(path+f"/files/{fid}/preview",headers=i)
+    assert preview.content==b"hello" and preview.headers["content-type"].startswith("text/plain")
+    assert preview.headers["x-content-type-options"]=="nosniff" and "no-store" in preview.headers["cache-control"]
     rr=c.get(path+f"/files/{fid}",headers=i);assert rr.content==b"hello" and rr.headers["content-disposition"].startswith("attachment")
     assert up(c,i,path,d).status_code==409
     d=ok(submit(c,i,path,d));assert d["status"]=="submitted"
     assert c.get(admin+f"/files/{fid}",headers=a).content==b"hello"
+    assert c.get(admin+f"/files/{fid}/preview",headers=a).content==b"hello"
     assert c.post(path+"/draft",headers=i,json={"version":d["version"]}).status_code==409
     assert c.post(admin+"/review",headers=i,json={"version":d["version"],"submission_id":d["current"]["id"],"confirm":True,"decision":"approved"}).status_code==403
     d=ok(review(c,a,admin,d,"under_review"))
@@ -154,6 +160,7 @@ def test_conflicting_commands_and_quarantine(projects,monkeypatch):
     d=ok(up(c,i,path,d));f=d["current"]["files"][0]
     assert f["validation_status"]=="quarantined"
     assert c.get(path+f'/files/{f["id"]}',headers=i).status_code==423
+    assert c.get(path+f'/files/{f["id"]}/preview',headers=i).status_code==423
     with ThreadPoolExecutor(max_workers=2) as pool:
         res=list(pool.map(lambda _:submit(c,i,path,d),range(2)))
     assert sorted(r.status_code for r in res)==[200,409]
@@ -163,3 +170,19 @@ def test_conflicting_commands_and_quarantine(projects,monkeypatch):
         res=list(pool.map(lambda _:review(c,a,admin,d,"revision_required","Correct attachment"),range(2)))
     assert sorted(r.status_code for r in res)==[200,409]
     assert len(ok(c.get(admin,headers=a))["current"]["reviews"])==1
+
+def test_authorized_rescan_preserves_quarantine_and_audits(projects,monkeypatch):
+    c,a,i,o,ids,deps,today=projects
+    _,item=assigned(projects);path,d=drafts(projects,item);admin=path.replace("/intern/","/admin/")
+    monkeypatch.setattr(get_settings(),"project_allow_isolated_unscanned",False)
+    d=ok(up(c,i,path,d));fid=d["current"]["files"][0]["id"]
+    d=ok(submit(c,i,path,d))
+    url=admin+f"/files/{fid}/rescan"
+    assert c.post(url,headers=i,json={"version":d["version"]}).status_code==403
+    assert c.post(url,headers=a,json={"version":d["version"]}).status_code==503
+    monkeypatch.setattr(storage,"scanner_configured",lambda:True)
+    monkeypatch.setattr(storage,"scan_file",lambda stream:dict(validation_status="quarantined",scan_engine="ClamAV",scanned_at=None))
+    d=ok(c.post(url,headers=a,json={"version":d["version"]}))
+    assert d["current"]["files"][0]["validation_status"]=="quarantined"
+    assert any(h["action"]=="file_rescanned" for h in d["history"])
+    assert c.get(admin+f"/files/{fid}/preview",headers=a).status_code==423

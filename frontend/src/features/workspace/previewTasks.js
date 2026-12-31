@@ -15,7 +15,7 @@ const summary=rows=>{
   const count=status=>rows.filter(t=>t.status===status).length;
   const total=rows.length,cancelled=count('cancelled'),completed=count('completed');
   return {total,not_started:count('not_started'),in_progress:count('in_progress'),blocked:count('blocked'),completed,cancelled,
-    pending:rows.filter(open).length,overdue:rows.filter(overdue).length,due_soon:rows.filter(t=>open(t)&&t.due_date>=day()&&t.due_date<=add(day(),2)).length,
+    pending:rows.filter(open).length,pending_status:count('pending'),overdue:rows.filter(overdue).length,due_soon:rows.filter(t=>open(t)&&t.due_date>=day()&&t.due_date<=add(day(),2)).length,
     completion_percentage:total>cancelled?Math.round(10000*completed/(total-cancelled))/100:0};
 };
 function record(t,action,previous,actor,remarks=null,blocker=null,changes={}){
@@ -28,7 +28,7 @@ function filter(rows,p){
   return rows.filter(t=>{
     for(const k of ['intern_user_id','department_id','period','priority','assigned_date','scheduled_date','due_date'])if(p.get(k)&&String(t[k])!==p.get(k))return false;
     const status=p.get('status');
-    return (!status||(status==='pending'?open(t):t.status===status))&&(!p.get('q')||t.title.toLowerCase().includes(p.get('q').toLowerCase()))&&
+    return (!status||(status==='open'?open(t):t.status===status))&&(!p.get('q')||t.title.toLowerCase().includes(p.get('q').toLowerCase()))&&
       (!p.get('overdue')||String(overdue(t))===p.get('overdue'))&&(!p.get('due_from')||t.due_date>=p.get('due_from'))&&(!p.get('due_to')||t.due_date<=p.get('due_to'))&&
       (p.get('view')!=='today'||t.scheduled_date===day())&&(p.get('view')!=='upcoming'||(open(t)&&t.scheduled_date>day()));
   });
@@ -82,7 +82,7 @@ export async function previewTaskRequest(path,options,lookup,owner=1){
       Object.assign(t,edited);if(reassign)t.remarks=null;record(t,reassign?'reassigned':'edited',previous,0,null,null,changes);
     }
   }else if(!admin&&parts[1]==='status'){
-    const allowed={not_started:['in_progress','completed'],in_progress:['blocked','completed'],blocked:['in_progress']};
+    const allowed={not_started:['in_progress','pending','completed'],in_progress:['pending','blocked','completed'],pending:['in_progress','blocked','completed'],blocked:['in_progress','pending']};
     if(input.status!==previous&&!allowed[previous]?.includes(input.status))throw Error('That transition is not permitted.');
     if(input.status==='blocked'&&input.blocker_reason?.trim().length<5||input.status==='blocked'&&!input.blocker_reason)throw Error('Provide a meaningful blocker explanation.');
     if(input.status===previous&&(!input.remarks||input.remarks===t.remarks)&&(input.blocker_reason||null)===t.blocker_reason)throw Error('No status or remarks changed.');

@@ -4,7 +4,7 @@ import unittest
 from datetime import date
 from uuid import uuid4
 
-from sqlalchemy import inspect, select
+from sqlalchemy import inspect, select, text
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import configure_mappers
@@ -134,3 +134,36 @@ class PostgreSQLSchemaTests(unittest.TestCase):
             code=f"invalid-{uuid4().hex[:10]}", label="Invalid",
             unit="days", amount=None,
         ))
+
+
+    def test_backend_only_table_and_sequence_grants(self):
+        tables = sorted(set(Base.metadata.tables) | {"alembic_version"})
+        for table in tables:
+            full = f"public.{table}"
+            self.assertTrue(self.db.execute(text(
+                "SELECT relrowsecurity FROM pg_class WHERE oid=to_regclass(:name)"
+            ), {"name": full}).scalar_one())
+        roles = self.db.execute(text(
+            "SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated')"
+        )).scalars().all()
+        if os.getenv("CI") == "true":
+            self.assertEqual(set(roles), {"anon", "authenticated"})
+        for role in roles:
+            for table in tables:
+                self.assertFalse(self.db.execute(text("""
+                    SELECT has_table_privilege(:role, :name,
+                        'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+                """), {"role": role, "name": f"public.{table}"}).scalar_one())
+            leaked = self.db.execute(text("""
+                SELECT EXISTS(
+                    SELECT 1 FROM pg_class s JOIN pg_depend d ON d.objid=s.oid
+                    JOIN pg_class t ON t.oid=d.refobjid
+                    JOIN pg_namespace n ON t.relnamespace=n.oid
+                    WHERE s.relkind='S' AND d.classid='pg_class'::regclass
+                      AND d.refclassid='pg_class'::regclass AND d.deptype IN ('a','i')
+                      AND n.nspname='public' AND t.relname=ANY(:tables)
+                      AND CASE WHEN s.relkind='S' THEN
+                         has_sequence_privilege(:role,s.oid,'USAGE,SELECT,UPDATE') ELSE FALSE END
+                )
+            """), {"role": role, "tables": tables}).scalar_one()
+            self.assertFalse(leaked)

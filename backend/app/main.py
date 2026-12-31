@@ -1,4 +1,7 @@
 """Application entry point for the InternSphere REST API."""
+import asyncio
+import logging
+from contextlib import asynccontextmanager,suppress
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -12,12 +15,38 @@ from app.api.v1.interns import router as intern_router
 from app.api.v1.assessments import router as assessment_router
 from app.api.v1.tasks import router as task_router
 from app.api.v1.work import router as work_router
-from app.core.config import AuthConfigurationError, DatabaseConfigurationError
+from app.core.config import AuthConfigurationError, DatabaseConfigurationError, get_settings
+from app.db.connection import get_session_factory
+from app.services.assessments import expire_due
+
+def sweep_assessments():
+    with get_session_factory()() as db:
+        expire_due(db)
+
+@asynccontextmanager
+async def lifespan(app):
+    settings=get_settings()
+    async def expiry_worker():
+        while True:
+            try:
+                await asyncio.to_thread(sweep_assessments)
+            except Exception:
+                logging.getLogger(__name__).warning("Assessment deadline reconciliation unavailable; retrying.")
+            await asyncio.sleep(settings.assessment_expiry_poll_seconds)
+    task=asyncio.create_task(expiry_worker()) if settings.assessment_provider=="demo" or settings.meriton_mode=="demo" else None
+    try:
+        yield
+    finally:
+        if task:
+            task.cancel()
+            with suppress(asyncio.CancelledError):await task
+
 
 app = FastAPI(
     title="InternSphere API",
     description="Internship management and workspace platform.",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 

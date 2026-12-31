@@ -34,3 +34,17 @@ def test_demo_requires_isolated_database(monkeypatch):
     monkeypatch.setattr(meriton,"adapter",lambda:meriton.MeritonUnavailable())
     result=svc.summary([{"status":"completed","attempt":{"provider_mode":"demo","result":{"provider_mode":"demo","percentage":100}}}])
     assert result["completed"]==0 and result["demo_completions_excluded"]==1 and result["completion_percentage"]==0
+
+def test_explicit_provider_and_partial_scoring(monkeypatch):
+    from app.core.config import Settings
+    monkeypatch.setattr(meriton,"get_settings",lambda:Settings(_env_file=None,app_env="production",assessment_provider="demo"))
+    provider=meriton.adapter()
+    assert isinstance(provider,meriton.DemoAssessmentProvider)
+    questions=[{"id":0,"prompt":"Example?","options":["A","B"],"correct_index":1},{"id":1,"prompt":"Example 2?","options":["A","B"],"correct_index":0}]
+    assert provider.evaluate(questions,[1,None])==1
+    assert "correct_index" not in str(provider.questions(questions))
+    for answers in [[1],[2,0],[True,0]]:
+        with pytest.raises(meriton.ProviderError):provider.evaluate(questions,answers)
+    monkeypatch.setattr(meriton,"get_settings",lambda:Settings(_env_file=None,assessment_provider="meriton"))
+    assert isinstance(meriton.adapter(),meriton.MeritonAssessmentProvider)
+    with pytest.raises(meriton.ProviderUnavailable):meriton.adapter().launch(1)

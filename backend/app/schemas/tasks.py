@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.schemas.organization import PositiveId
 
-Status = Literal["not_started", "in_progress", "blocked", "completed", "cancelled"]
+Status = Literal["not_started", "in_progress", "pending", "blocked", "completed", "cancelled"]
 Priority = Literal["low", "medium", "high", "urgent"]
 Period = Literal["morning", "evening"]
 Title = Annotated[str, Field(min_length=1, max_length=180)]
@@ -54,7 +54,7 @@ class TaskPatch(Input):
 
 class TaskStatusPatch(Input):
     version: Version
-    status: Literal["not_started", "in_progress", "blocked", "completed"]
+    status: Literal["not_started", "in_progress", "pending", "blocked", "completed"]
     remarks: Remark | None = None
     blocker_reason: Annotated[str, Field(min_length=5, max_length=4000)] | None = None
 
@@ -117,7 +117,8 @@ class TaskSummary(BaseModel):
     blocked: int
     completed: int
     cancelled: int
-    pending: int
+    pending: int  # legacy open-task aggregate
+    pending_status: int  # explicitly waiting for action or approval
     overdue: int
     due_soon: int
     completion_percentage: float

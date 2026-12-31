@@ -1,8 +1,13 @@
 """Private storage boundary. Untrusted files are never executed or extracted."""
 import hashlib
+import ipaddress
 import json
 import re
 import shutil
+import socket
+import struct
+from datetime import datetime, timezone
+from time import monotonic
 import unicodedata
 import zipfile
 from pathlib import Path
@@ -186,23 +191,91 @@ def provider(expected=None):
 
 
 class FileScanner(Protocol):
-    """Future authorized scanner boundary; no external scanning is implemented."""
-    def disposition(self) -> str: ...
+    def scan(self, stream) -> str: ...
 
-class QuarantineScanner:
-    def disposition(self) -> str: return "quarantined"
 
-class IsolatedTestScanner:
-    # Deliberately NOT a malware scan; only allowed on disposable local data.
-    def disposition(self) -> str: return "isolated_unscanned"
+# Clamd has no native peer authentication or TLS. Restrict it to explicitly
+# private addresses, not merely ipaddress.is_private (which includes reserved
+# and metadata ranges). Connect to the validated literal to prevent DNS rebinding.
+_CLAMD_NETWORKS = tuple(ipaddress.ip_network(n) for n in (
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8",
+    "fc00::/7", "::1/128",
+))
+
+
+def private_scanner_address(host, port):
+    addresses = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    if not addresses:
+        raise ValueError("Scanner has no addresses.")
+    for _, _, _, _, address in addresses:
+        ip = ipaddress.ip_address(address[0])
+        if not any(ip.version == net.version and ip in net for net in _CLAMD_NETWORKS):
+            raise ValueError("Clamd must resolve only to a trusted private network.")
+    return addresses[0][4][0]
+
+
+class ClamdScanner:
+    """ClamAV INSTREAM protocol; operator must supply a trusted private daemon."""
+    def __init__(self, host, port, timeout):
+        self.host, self.port, self.timeout = host, port, timeout
+
+    def scan(self, stream):
+        deadline = monotonic() + self.timeout
+        def remaining():
+            left = deadline - monotonic()
+            if left <= 0:
+                raise TimeoutError("Scanner deadline")
+            return left
+        try:
+            stream.seek(0)
+            address = private_scanner_address(self.host, self.port)
+            with socket.create_connection((address,self.port), timeout=remaining()) as conn:
+                conn.settimeout(remaining())
+                conn.sendall(b"zINSTREAM\x00")
+                while chunk := stream.read(65536):
+                    conn.settimeout(remaining())
+                    conn.sendall(struct.pack("!I",len(chunk))+chunk)
+                conn.settimeout(remaining())
+                conn.sendall(b"\x00"*4)
+                reply = bytearray()
+                while len(reply) < 4096 and b"\x00" not in reply:
+                    conn.settimeout(remaining())
+                    chunk=conn.recv(512)
+                    if not chunk:
+                        break
+                    reply.extend(chunk)
+                # Only a complete, exact success reply releases a file.
+                if reply == b"stream: OK\x00":
+                    return "cleared"
+                if re.fullmatch(rb"stream: [^\x00\r\n]{1,250} FOUND\x00",reply):
+                    return "rejected"
+                return "quarantined"
+        except (OSError, TimeoutError, ValueError):
+            return "quarantined"
+        finally:
+            stream.seek(0)
+
+
+def scanner_configured():
+    s=get_settings()
+    return s.project_scanner=="clamd" and bool(s.project_clamd_host)
+
 
 def access_status():
     s = get_settings()
-    scanner = IsolatedTestScanner() if s.project_storage == "local" and s.isolated_database() and s.project_allow_isolated_unscanned else QuarantineScanner()
-    return scanner.disposition()
+    return "isolated_unscanned" if s.project_storage == "local" and s.isolated_database() and s.project_allow_isolated_unscanned else "quarantined"
+
+
+def scan_file(stream):
+    s=get_settings()
+    if scanner_configured():
+        status=ClamdScanner(s.project_clamd_host,s.project_clamd_port,s.project_scan_timeout_seconds).scan(stream)
+        return {"validation_status":status,"scan_engine":"ClamAV","scanned_at":datetime.now(timezone.utc) if status in ("cleared","rejected") else None}
+    # No scanner is not a successful scan.
+    return {"validation_status":access_status(),"scan_engine":None,"scanned_at":None}
 
 
 def downloadable(row):
     s = get_settings()
-    return row.validation_status == "cleared" or (row.validation_status == "isolated_unscanned"
+    return (row.validation_status == "cleared" and row.scan_engine == "ClamAV" and row.scanned_at is not None) or (row.validation_status == "isolated_unscanned"
         and row.provider == "local" and s.project_storage == "local" and s.isolated_database() and s.project_allow_isolated_unscanned)
