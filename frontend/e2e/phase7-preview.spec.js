@@ -26,7 +26,7 @@ test('admin analytics navigation shows actual pages without changing summary tot
   await expect(activity.locator('tbody tr').first()).toBeVisible();
   expect(await activity.locator('tbody').innerText()).not.toEqual(first);
   await activity.getByRole('button',{name:'Previous',exact:true}).click();
-  await expect(activity.locator('tbody')).toHaveText(first);
+  await expect(activity.locator('tbody')).toHaveText(first,{useInnerText:true});
   await activity.getByRole('button',{name:'tasks',exact:true}).click();
   await expect(activity.getByRole('columnheader',{name:'Activity',exact:true})).toBeVisible();
 });
