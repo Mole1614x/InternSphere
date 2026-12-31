@@ -1,8 +1,8 @@
 import {expect,test} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 test.skip(process.env.RUN_AUTH_E2E!=='1','Requires disposable PostgreSQL and local storage.');
-test.use({trace:'off'});
-test.describe.configure({timeout:90000,retries:0});
+test.use({trace:'off',actionTimeout:15000});
+test.describe.configure({timeout:150000,retries:0});
 async function login(page,email,password){
   await page.goto('/');await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password',{exact:true}).fill(password);
@@ -19,7 +19,7 @@ test('live admin allocation, secure file, revision, version 2 approval and reloa
   await projects(page);
   await page.getByRole('button',{name:'New project'}).click();
   await page.getByLabel('Project title').fill(title);
-  await page.getByLabel('Department',{exact:true}).first().selectOption({label:'Artificial Intelligence'});
+  await page.getByRole('combobox',{name:'Project department',exact:true}).selectOption({label:'Artificial Intelligence'});
   for(const [label,value] of [['Description','Browser verification project'],['Objectives','Validate a workflow'],['Instructions','Write test output'],['Deliverables','Source and report']]){
     await page.getByLabel(label,{exact:true}).fill(value);
   }

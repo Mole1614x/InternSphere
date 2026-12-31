@@ -88,6 +88,6 @@ Deploy with `cd backend && alembic upgrade head`, then verify `alembic current` 
 
 ## Verification and next steps
 
-On 31 December 2026, **111 PostgreSQL/backend tests** and **30 Node tests** passed, the production build passed, and migrations passed from 0007, after downgrade/re-upgrade and from an empty disposable database. Browser regression and release checks must pass before merging.
+On 31 December 2026, **111 PostgreSQL/backend tests** and **30 Node tests** passed, the production build passed, and migrations passed from 0007, after downgrade/re-upgrade and from an empty disposable database. **37 browser tests** passed in the complete suite, plus a separately repeated project preview test, including actual authenticated file upload, revision, versioned submission and approval, and existing auth, organization, tasks, work hours, assessments and visual regressions. GitHub Actions and hosted release checks are required before declaring deployment verified.
 
 Phase 7 will build user/admin analytics, date and department filters, performance charts, reporting, persistent notifications and optional push. Production storage credentials and malware clearance remain external deployment dependencies. Phase 8 will address production operations, larger-scale storage lifecycle and security/observability hardening.

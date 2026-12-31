@@ -1,4 +1,6 @@
 import {expect,test} from '@playwright/test';
+test.describe.configure({timeout:90000,retries:0});
+test.use({actionTimeout:15000});
 test('fictional project draft, file and version submission with responsive dark mode',async({page})=>{
   await page.goto('/preview/intern/projects');
   await expect(page.getByRole('heading',{name:'Project Workspace'})).toBeVisible();
