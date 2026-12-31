@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import useWorkSnapshot from '../work/useWorkSnapshot.js';
 import {duration} from '../work/time.js';
+import useProjectSnapshot from './useProjectSnapshot.js';
 import useAssessmentSnapshot from './useAssessmentSnapshot.js';
 import useTaskSnapshot from './useTaskSnapshot.js';
 import { getPreviewSummary, subscribePreview } from '../workspace/previewOrganization.js';
@@ -85,6 +86,7 @@ export default function ActivityProvider({ role, scope, preview, data, children 
   const [online, setOnline] = useState(() => navigator.onLine);
   const tasks = useTaskSnapshot(role, scope, preview);
   const assessments = useAssessmentSnapshot(role, scope, preview);
+  const projects = useProjectSnapshot(role, scope, preview);
   const work = useWorkSnapshot(role, scope, preview);
   const remoteAdmin = useAdminSnapshot(role === 'admin' && !preview, scope);
   const previewSummary = useSyncExternalStore(subscribePreview,getPreviewSummary);
@@ -145,6 +147,35 @@ export default function ActivityProvider({ role, scope, preview, data, children 
     if(urgent&&!preview&&!seen.has(urgent[0]+':'+day)){seen.add(urgent[0]+':'+day);publish({scope,role,id:'assessment-'+urgent[0]+':'+day,source:'assessment',type:'warning',priority:1,tone:'amber',title:urgent[1],route:'assessments',expiresAt:Date.now()+12000,dismissible:true});}
     if(seen.size)try{sessionStorage.setItem(key,JSON.stringify([...seen].slice(-200)));}catch{}
   },[assessments.snapshot,assessments.status,scope,role,publish,preview]);
+  const projectSeen=useRef(null);
+  useEffect(()=>{
+    if(projects.status!=='ready'||!projects.snapshot)return;
+    const {summary,events:history,organization_date:day}=projects.snapshot;
+    const key='intersphere-project-seen:'+scope;
+    if(projectSeen.current===null){
+      let remembered=[];try{remembered=JSON.parse(sessionStorage.getItem(key)||'[]');}catch{}
+      projectSeen.current=new Set([...(Array.isArray(remembered)?remembered:[]),...history.map(e=>'event:'+e.id)]);
+    }
+    const seen=projectSeen.current,actor=preview?(role==='admin'?0:1):Number(scope.split(':')[1]);
+    const labels=role==='intern'?{assigned:'New project assigned',requirements_updated:'Project requirements updated',deadline_changed:'Project deadline changed',project_archived:'Project archived',under_review:'Project under review',feedback:'Project feedback received',revision_required:'Project revision required',approved:'Project approved'}:{submitted:'New project submission',resubmitted:'Project resubmitted'};
+    const fresh=history.filter(e=>!seen.has('event:'+e.id)&&e.actor_id!==actor&&labels[e.action]);
+    for(const e of history)seen.add('event:'+e.id);
+    for(const e of fresh.slice(0,3)){
+      const urgent=e.action==='revision_required'||e.action==='deadline_changed';
+      publish({scope,role,id:'project-event:'+e.id,source:'projects',type:urgent?'warning':'success',priority:urgent?1:2,
+        tone:urgent?'amber':'green',title:labels[e.action],route:'projects',expiresAt:Date.now()+9000,dismissible:true});
+    }
+    const urgent=summary.overdue?['overdue',summary.overdue+' overdue project(s)']:
+      role==='intern'&&summary.revision_required?['revision','Project revision required']:
+      summary.due_soon?['deadline',summary.due_soon+' project deadline(s) approaching']:null;
+    if(urgent&&!preview&&!seen.has(urgent[0]+':'+day)){
+      seen.add(urgent[0]+':'+day);publish({scope,role,id:'project-'+urgent[0]+':'+day,source:'projects',type:'warning',priority:1,tone:'amber',title:urgent[1],route:'projects',expiresAt:Date.now()+12000,dismissible:true});
+    }
+    if(role==='admin'&&summary.pending_reviews&&!preview&&!seen.has('review:'+day)){
+      seen.add('review:'+day);publish({scope,role,id:'project-review:'+day,source:'projects',type:'notice',priority:2,tone:'neutral',title:summary.pending_reviews+' project review(s) pending',route:'projects',expiresAt:Date.now()+9000,dismissible:true});
+    }
+    if(!preview)try{sessionStorage.setItem(key,JSON.stringify([...seen].slice(-200)));}catch{}
+  },[projects.snapshot,projects.status,scope,role,publish,preview]);
   const seenTaskEvents = useRef(null);
   const priorDaily = useRef(null);
   useEffect(() => {
@@ -239,6 +270,6 @@ export default function ActivityProvider({ role, scope, preview, data, children 
   const ongoingAssessment=role==='intern'&&assessments.status==='ready'&&['in_progress','submitted','evaluation_pending'].includes(assessments.snapshot?.next?.status) ? normalizeActivity({scope,role,id:'assessment-current',source:'assessment',type:'progress',priority:3,tone:'green',title:assessments.snapshot.next.status==='in_progress'?'Assessment in progress':'Assessment evaluation pending',route:'assessments',startedAt:1},scope,role):null;
   const activities = orderActivities([baseActivity, ...(working?[working]:[]), ...events, ...(ongoingAssessment?[ongoingAssessment]:[]), ...(taskProgress?[taskProgress]:[]), ...(connectivity ? [connectivity] : [])]);
   const value = { role, scope, preview, activities, primary: activities[0], secondary: activities[1] ?? null,
-    progress, admin, tasks, work, assessments, publish, dismiss, cancel, invalidate: admin.invalidate };
+    progress, admin, tasks, work, assessments, projects, publish, dismiss, cancel, invalidate: admin.invalidate };
   return <ActivityContext.Provider value={value}>{children}</ActivityContext.Provider>;
 }

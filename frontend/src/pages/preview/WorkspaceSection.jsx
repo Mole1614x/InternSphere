@@ -4,6 +4,7 @@ import AdminWork from '../management/AdminWork.jsx';
 import Tasks from '../management/Tasks.jsx';
 import Departments from '../management/Departments.jsx';
 import Interns from '../management/Interns.jsx';
+import Projects from '../management/Projects.jsx';
 import Assessments from '../management/Assessments.jsx';
 import { ArrowLeft } from 'lucide-react';
 import { Link, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
@@ -24,6 +25,7 @@ export default function WorkspaceSection() {
   if (section === 'work-hours') return role==='admin'?<AdminWork/>:<WorkHours/>;
   if (section === 'attendance') return role==='admin'?<AdminWork attendance/>:<Attendance/>;
   if (section === 'tasks') return <Tasks />;
+  if (section === 'projects') return <Projects />;
   if (section === 'assessments') return <Assessments />;
   if (section === 'interns' && role === 'admin') return <Interns />;
   if (section === 'departments' && role === 'admin') return <Departments />;

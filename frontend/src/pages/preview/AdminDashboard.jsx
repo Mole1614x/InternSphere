@@ -8,7 +8,7 @@ import { percentage } from '../../features/workspace/progress.js';
 
 export default function AdminDashboard() {
   const { data, base, preview } = useOutletContext();
-  const { admin, tasks, work, assessments } = useIslandActivities();
+  const { admin, tasks, work, assessments, projects } = useIslandActivities();
   const summary = admin.snapshot;
   const taskSummary=tasks.snapshot?.summary;
   const departments = (summary?.departments || []).map((d) => ({ name: d.name, count: d.total_interns }));
@@ -54,6 +54,7 @@ export default function AdminDashboard() {
           {tasks.status==='stale'&&<p className="workspace-status">Task data unavailable. <button className="text-link" onClick={tasks.refresh}>Retry</button></p>}
           {taskSummary&&<><Link className="glass-card action-row" to={base+'/tasks?status=blocked'}><div><strong>{taskSummary.blocked}</strong><span>Blocked tasks</span></div><ArrowRight size={19}/></Link><Link className="glass-card action-row" to={base+'/tasks?overdue=true'}><div><strong>{taskSummary.overdue}</strong><span>Overdue tasks</span></div><ArrowRight size={19}/></Link></>}
 {!preview && summary && <p className="workspace-status">{summary.ongoing_internships??0} ongoing · {summary.upcoming_internships??0} upcoming · {summary.completed_internships??0} completed internships</p>}{assessments.status==='stale'&&<p className="workspace-status">Assessment updates unavailable. <button className="text-link" onClick={assessments.refresh}>Retry</button></p>}
+          {projects.snapshot?.summary.total>0&&<Link className="glass-card action-row" to={base+"/projects?tab=assignments"}><div><strong>{projects.snapshot.summary.pending_reviews} pending project reviews</strong><span>{projects.snapshot.summary.overdue} overdue assignments</span></div><ArrowRight size={19}/></Link>}
           {(assessments.snapshot ? [
             {title:'Upcoming assessments',count:assessments.snapshot.summary.upcoming,destination:'assessments?status=upcoming'},
             {title:'Assessments due today',count:assessments.snapshot.summary.due,destination:'assessments?status=due'},

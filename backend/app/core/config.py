@@ -38,8 +38,25 @@ class Settings(BaseSettings):
     jwt_access_token_minutes: int = Field(default=30, ge=5, le=60)
     auth_cookie_secure: bool = True
     organization_timezone: str = "Asia/Kolkata"
+    app_env: Literal["production", "development", "test"] = "production"
     meriton_mode: Literal["disabled", "demo", "real"] = "disabled"
     meriton_demo_enabled: bool = False
+
+    project_storage: Literal["disabled", "local", "supabase"] = "disabled"
+    project_local_root: Path | None = None
+    project_supabase_url: str | None = None
+    project_supabase_service_key: SecretStr | None = None
+    project_supabase_bucket: str = "intersphere-projects"
+    project_max_file_bytes: int = Field(default=8 * 1024 * 1024, ge=1024, le=100 * 1024 * 1024)
+    project_max_files: int = Field(default=8, ge=1, le=30)
+    project_max_total_bytes: int = Field(default=25 * 1024 * 1024, ge=1024, le=500 * 1024 * 1024)
+    project_uploads_per_hour: int = Field(default=30, ge=1, le=1000)
+    project_allow_isolated_unscanned: bool = False
+
+    def isolated_database(self) -> bool:
+        return (self.app_env in ("development", "test")
+                and self.postgres_host in ("127.0.0.1", "localhost", "::1")
+                and self.postgres_db in ("intersphere_demo", "intersphere_ci", "intersphere_browser_ci"))
 
     @field_validator("organization_timezone")
     @classmethod

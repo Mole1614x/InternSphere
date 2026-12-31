@@ -148,10 +148,24 @@ The dashboard and Dynamic Island use backend-derived assessment state.
 
 **Real Meriton AI integration is blocked** until official authorized API
 documentation and credentials are available. The default provider is disabled.
-Only in a separate disposable database, set `MERITON_MODE=demo` and
-`MERITON_DEMO_ENABLED=true` to exercise the clearly labeled local demonstration
+Only in a separate **loopback** disposable database (see Phase 6 configuration),
+set `APP_ENV=test`, `MERITON_MODE=demo` and `MERITON_DEMO_ENABLED=true` to exercise the clearly labeled local demonstration
 workflow. Demo scores are not Meriton AI results. See [Phase 5](phases/Phase-5.md)
 for architecture, API, policy, test evidence and Phase 6 roadmap.
+
+## Phase 6 — Projects and versioned submissions
+
+Apply migration `0008_project_management`. Admins can create, allocate and
+archive department projects; interns maintain drafts, attach files and submit
+versions. Reviewers can provide feedback, request revisions and approve exact
+versions. Database-derived summaries and activity events feed both workspaces
+and the Dynamic Island.
+
+Production storage defaults to disabled. Configure a **private** Supabase bucket
+server-side; production attachments stay quarantined pending an authorized
+malware-scanning integration. Isolated test-storage configuration, complete
+architecture, route reference and verification are in
+[Phase 6 documentation](phases/Phase-6.md).
 
 ## Master roadmap
 

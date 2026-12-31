@@ -20,3 +20,17 @@ def test_provider_default_is_unavailable(monkeypatch):
     assert meriton.adapter().mode=="unavailable"
     monkeypatch.setattr(meriton,"get_settings",lambda:SimpleNamespace(meriton_mode="real",meriton_demo_enabled=True))
     assert meriton.adapter().mode=="unavailable"
+
+def test_demo_requires_isolated_database(monkeypatch):
+    from app.core.config import Settings
+    for env,host,db,mode in [
+        ("production","localhost","intersphere_demo","unavailable"),
+        ("test","remote.example","intersphere_ci","unavailable"),
+        ("development","localhost","intersphere","unavailable"),
+        ("test","127.0.0.1","intersphere_ci","demo")]:
+        s=Settings(_env_file=None,app_env=env,postgres_host=host,postgres_db=db,meriton_mode="demo",meriton_demo_enabled=True)
+        monkeypatch.setattr(meriton,"get_settings",lambda:s)
+        assert meriton.adapter().mode==mode
+    monkeypatch.setattr(meriton,"adapter",lambda:meriton.MeritonUnavailable())
+    result=svc.summary([{"status":"completed","attempt":{"provider_mode":"demo","result":{"provider_mode":"demo","percentage":100}}}])
+    assert result["completed"]==0 and result["demo_completions_excluded"]==1 and result["completion_percentage"]==0

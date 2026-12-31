@@ -85,10 +85,12 @@ function StatusForm({task,busy,save,close}){
     </div><div className="management-actions"><button type="submit" className="ocean-button" disabled={busy}>{busy?'Saving…':'Save progress'}</button><button type="button" className="outline-button" onClick={close} disabled={busy}>Cancel</button></div>
   </form>;
 }
-function TaskRow({task,admin,path,revision,actions,edit,reload}){
+function TaskRow({task:serverTask,admin,path,revision,actions,edit,reload}){
+  const [confirmed,setConfirmed]=useState(null);
+  const task=confirmed?.id===serverTask.id&&confirmed.version>serverTask.version?confirmed:serverTask;
   const [expanded,setExpanded]=useState(false),[update,setUpdate]=useState(false),[cancel,setCancel]=useState(false),[reason,setReason]=useState('');
   const {busy,perform}=actions;
-  const saved=()=>{setUpdate(false);setCancel(false);setReason('');};
+  const saved=(record)=>{if(record?.id===task.id)setConfirmed(record);setUpdate(false);setCancel(false);setReason('');reload?.();};
   return <GlassCard className="task-row">
     <div className="task-row-head"><div className="task-row-copy"><strong>{task.title}</strong><span>{admin&&task.intern_name+' · '+task.department_name+' · '}{label(task.period)} · Due {task.due_date}</span></div>
       <div className="task-row-chips"><span className={'status-chip task-priority-'+task.priority}>{label(task.priority)}</span><span className={'status-chip task-status-'+task.status}>{label(task.status)}</span>{task.overdue&&<span className="status-chip task-overdue">Overdue</span>}</div>

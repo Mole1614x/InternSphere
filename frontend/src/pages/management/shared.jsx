@@ -17,22 +17,23 @@ export function useManagementRequest() {
 
 export function useManagementFeed(path, version = 0, retainOnRefresh = false) {
   const request = useManagementRequest();
-  const [state, setState] = useState({ loading: true, data: null, error: '' });
+  const [state, setState] = useState({ path: null, loading: true, data: null, error: '' });
   const previousPath = useRef(null);
   useEffect(() => {
     if (!path) return;
     const controller = new AbortController();
     const retain = retainOnRefresh && previousPath.current === path;
     previousPath.current = path;
-    setState(prev => ({ loading: true, data: retain ? prev.data : null, error: '' }));
+    setState(prev => ({ path, loading: true, data: retain ? prev.data : null, error: '' }));
     request(path, { signal: controller.signal }).then(({ data }) => {
-      if (!controller.signal.aborted) setState({ loading: false, data, error: '' });
+      if (!controller.signal.aborted) setState({ path, loading: false, data, error: '' });
     }).catch(error => {
-      if (!controller.signal.aborted) setState({ loading: false, data: null, error: errorMessage(error) });
+      if (!controller.signal.aborted) setState({ path, loading: false, data: null, error: errorMessage(error) });
     });
     return () => controller.abort();
   }, [path, version, request, retainOnRefresh]);
-  return state;
+  // Never expose records from the previous role, tab or filter while loading a new path.
+  return state.path === path ? state : { path, loading: Boolean(path), data: null, error: '' };
 }
 
 export function useManagementActions() {

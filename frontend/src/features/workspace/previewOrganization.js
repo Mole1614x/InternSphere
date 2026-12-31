@@ -1,3 +1,4 @@
+import {previewProjectRequest} from './previewProjects.js';
 /* Explicit design-preview-only, ephemeral fixture adapter. No real backend,
    authentication, persistence or credentials. Never used in production routes. */
 import { adminPreview } from './previewData.js';
@@ -65,6 +66,7 @@ export async function previewRequest(path,options={}){
   if (/^\/api\/v1\/(admin|intern)\/tasks(?:\/|$)/.test(url.pathname)) return previewTaskRequest(path,options,previewRequest);
   if (/^\/api\/v1\/(admin|intern)\/(work|attendance)(?:\/|$)/.test(route)) return previewWorkRequest(path,options,previewRequest);
   if (/^\/api\/v1\/(admin|intern)\/assessments(?:\/|$)/.test(route)) return previewAssessmentRequest(path,options,interns,calendar,paginated,today);
+  if (/^\/api\/v1\/(admin|intern)\/projects(?:\/|$)/.test(route)) return previewProjectRequest(path,options,interns,departments,today,paginated);
   const input=options.body?JSON.parse(options.body):{};
   // Passwords are deliberately discarded, never saved in the fixture.
   delete input.password;delete input.new_password;

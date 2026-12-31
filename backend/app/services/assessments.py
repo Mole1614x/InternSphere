@@ -113,8 +113,10 @@ def summary(rows):
     mode = meriton.adapter().mode
     # Never combine scores across provider provenance; historical demo scores remain
     # explicitly labelled even if live mode is later enabled.
+    excluded = sum(r["status"] == "completed" and (r.get("attempt") or {}).get("provider_mode") == "demo" for r in rows) if mode != "demo" else 0
+    counts["completed"] -= excluded
     chosen = scores.get(mode, [])
-    return dict(**counts,total=len(rows),applicable=applicable,
+    return dict(**counts,demo_completions_excluded=excluded,total=len(rows),applicable=applicable,
                 completion_percentage=round(100*counts["completed"]/applicable,2) if applicable else None,
                 evaluated=len(chosen),average_percentage=round(sum(chosen)/len(chosen),2) if chosen else None,
                 highest_percentage=max(chosen) if chosen else None,

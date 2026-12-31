@@ -85,7 +85,7 @@ class DemonstrationProvider:
 
 def adapter() -> MeritonAdapter:
     settings = get_settings()
-    if settings.meriton_mode == "demo" and settings.meriton_demo_enabled:
+    if settings.meriton_mode == "demo" and settings.meriton_demo_enabled and settings.isolated_database():
         return DemonstrationProvider()
     # No real provider implementation without the official, authorised contract.
     return MeritonUnavailable()

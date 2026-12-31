@@ -54,3 +54,8 @@ app.include_router(intern_router, prefix="/api/v1")
 app.include_router(assessment_router, prefix="/api/v1")
 app.include_router(task_router, prefix="/api/v1")
 app.include_router(work_router, prefix="/api/v1")
+
+from app.api.v1.projects import router as project_router
+app.include_router(project_router, prefix="/api/v1")
+from app.core.upload_limit import ProjectUploadLimit
+app.add_middleware(ProjectUploadLimit)
