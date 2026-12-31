@@ -1,6 +1,8 @@
 import { useEffect,useRef,useState } from 'react';
 import { Link,useOutletContext,useSearchParams } from 'react-router-dom';
 import { CalendarDays } from 'lucide-react';
+import AssessmentBank from './AssessmentBank.jsx';
+import DemoAssessmentQuiz from './DemoAssessmentQuiz.jsx';
 import GlassCard from '../../components/ocean/GlassCard.jsx';
 import ProgressBar from '../../components/ocean/ProgressBar.jsx';
 import { RedNumber } from '../../components/ocean/WorkTimer.jsx';
@@ -11,7 +13,7 @@ const states=['upcoming','due','overdue','in_progress','submitted','evaluation_p
 import {label,assessmentTiming,friendlyDate,nextDisplay} from '../../features/assessments/display.js';
 function Score({result}) {
   if(!result)return null;
-  return <div className="assessment-result"><strong>{result.provider_mode==='demo'?'Fictional demo result':'Provider result'}</strong>
+  return <div className="assessment-result"><strong>{result.provider_mode==='demo'?'Demonstration result · Not Meriton verified':'Provider result'}</strong>
     <div className="assessment-score"><RedNumber value={result.percentage==null?'—':result.percentage+'%'}/></div>
     {result.obtained_score!=null&&<p>Score: {result.obtained_score}{result.maximum_score!=null?' / '+result.maximum_score:''}</p>}
     {result.outcome&&<p>Outcome: {result.outcome}</p>}{result.feedback&&<p>{result.feedback}</p>}
@@ -22,7 +24,7 @@ export default function Assessments() {
   const {assessments,admin,publish,scope}=useIslandActivities();
   const [params,setParams]=useSearchParams(), request=useManagementRequest();
   const [page,setPage]=useState(1),[version,setVersion]=useState(0),[busy,setBusy]=useState(false),[feedback,setFeedback]=useState(null);
-  const [questions,setQuestions]=useState([]),[answers,setAnswers]=useState({}),[exception,setException]=useState(''),[reason,setReason]=useState(''),[revised,setRevised]=useState(''),[confirmed,setConfirmed]=useState(false);
+  const [quiz,setQuiz]=useState(null),[bankOpen,setBankOpen]=useState(false),[exception,setException]=useState(''),[reason,setReason]=useState(''),[revised,setRevised]=useState(''),[confirmed,setConfirmed]=useState(false);
   const lock=useRef(false),selected=params.get('assessment'),path='/api/v1/'+role+'/assessments';
   const depart=useManagementFeed(isAdmin?query('/api/v1/admin/departments',{page_size:100}):null);
   const filters=Object.fromEntries(['department_id','intern_user_id','q','sequence','status','date_from','date_to','evaluation_status','sync_status'].map(k=>[k,params.get(k)||'']));
@@ -34,8 +36,8 @@ export default function Assessments() {
   const a=selected&&String(detail.data?.id)===selected?detail.data:null;
   const summary=assessments.snapshot?.summary;
   const setParam=(key,value)=>{setPage(1);setParams(old=>{const p=new URLSearchParams(old);if(value)p.set(key,value);else p.delete(key);return p;});};
-  const select=id=>{setQuestions([]);setAnswers({});setException('');setFeedback(null);setParam('assessment',id?String(id):'');};
-  useEffect(()=>{setQuestions([]);setAnswers({});setException('');setFeedback(null);},[selected]);
+  const select=id=>{setQuiz(null);setException('');setFeedback(null);setParam('assessment',id?String(id):'');};
+  useEffect(()=>{setQuiz(null);setException('');setFeedback(null);},[selected]);
   const refresh=()=>{setVersion(n=>n+1);assessments.invalidate();admin.invalidate();};
   async function perform(action,payload={}){
     if(lock.current||!a||assessments.status!=='ready'||!navigator.onLine)return;
@@ -43,22 +45,23 @@ export default function Assessments() {
     try{
       const {data}=await request(path+'/'+a.id+'/'+action,mutation('POST',payload));
       if(action==='launch'){
-        if(data.assessment.provider_mode==='demo'){setQuestions(data.questions);setAnswers({});}
+        if(data.assessment.provider_mode==='demo'){setQuiz(data.questions?.length?data:null);}
         // Real launch is intentionally unavailable until an official contract is implemented.
-      }else{setQuestions([]);setAnswers({});setException('');setConfirmed(false);}
-      setFeedback({message:action==='sync'?(data.status==='completed'?'Result is available.':'Evaluation pending. Check again later.'):action==='launch'?'Assessment ready.':action==='demo-submit'?'Submission received. Check evaluation when ready.':action==='bypass'?'Assessment bypassed.':'Assessment rescheduled.',error:false});
+      }else{setQuiz(null);setException('');setConfirmed(false);}
+      setFeedback({message:action==='launch'&&data.assessment.status==='completed'?'Assessment time expired; saved answers evaluated.':action==='sync'?(data.status==='completed'?'Result is available.':'Evaluation pending. Check again later.'):action==='launch'?'Assessment ready.':action==='demo-submit'?'Submission received. Check evaluation when ready.':action==='bypass'?'Assessment bypassed.':'Assessment rescheduled.',error:false});
     }catch(e){setFeedback({message:errorMessage(e),error:true});publish({scope,role,id:'assessment-error:'+Date.now(),source:'assessment',type:'warning',priority:1,tone:'amber',title:'Assessment action unavailable',route:'assessments',expiresAt:Date.now()+7000,dismissible:true});}
     finally{lock.current=false;setBusy(false);refresh();}
   }
   const disabled=busy||assessments.status!=='ready'||detail.loading;
   const filter=(key,title,options)=> <label>{title}<select aria-label={title} value={filters[key]} onChange={e=>setParam(key,e.target.value)}><option value="">All</option>{options.map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label>;
   return <section className="secondary-page management-page">
-    <Heading base={base} title={isAdmin?'Assessment schedules':'Assessment calendar'} subtitle="Mandatory Meriton AI milestones at 15-day intervals."/>
+    <Heading base={base} title={isAdmin?'Assessment schedules':'Assessment calendar'} subtitle="Mandatory assessment milestones at 15-day intervals." action={isAdmin&&<button className="outline-button" onClick={()=>setBankOpen(v=>!v)} aria-expanded={bankOpen}>{bankOpen?'Hide question banks':'Manage question banks'}</button>}/>
     {assessments.snapshot?.provider_mode==='unavailable'&&<p className="management-notice">Meriton AI connection unavailable. Schedules and administrative exceptions are available; launching and results require an authorized provider.</p>}
-    {assessments.snapshot?.provider_mode==='demo'&&<p className="management-notice">Fictional demonstration provider · Not connected to Meriton AI. Scores are demonstration results only.</p>}
+    {assessments.snapshot?.provider_mode==='demo'&&<p className="management-notice">Demonstration assessment provider · Actual MCQ attempts and scores, not externally verified by Meriton AI.</p>}
     {assessments.status==='stale'&&<p role="alert" className="management-error">Assessment data may be out of date. <button className="text-link" onClick={assessments.refresh}>Retry</button></p>}
+    {isAdmin&&bankOpen&&<AssessmentBank departments={depart.data?.items||[]} request={request}/>}
     {summary&&<GlassCard className="assessment-overview">
-      {summary.demo_completions_excluded>0&&<p role="status" className="management-notice">{summary.demo_completions_excluded} historical fictional completion(s) excluded from operational statistics. Administrative remediation required.</p>}<div className="assessment-metrics">{[['Completed',summary.completed+'/'+summary.applicable],['Upcoming',summary.upcoming],['Overdue',summary.overdue],['Awaiting evaluation',summary.submitted+summary.evaluation_pending],['Bypassed',summary.bypassed],['Sync failures',summary.sync_failed],[(summary.score_provider==='demo'?'Demo average':'Average score'),summary.average_percentage==null?'—':summary.average_percentage+'%'],['Highest score',summary.highest_percentage==null?'—':summary.highest_percentage+'%']].map(([title,value])=><div key={title}><small>{title}</small><strong><RedNumber value={value}/></strong></div>)}</div>
+      {summary.other_provider_completions_excluded>0&&<p className="management-notice">{summary.other_provider_completions_excluded} externally verified completion(s) excluded from demonstration metrics.</p>}{summary.demo_completions_excluded>0&&<p role="status" className="management-notice">{summary.demo_completions_excluded} historical demonstration completion(s) excluded from externally verified statistics.</p>}<div className="assessment-metrics">{[['Completed',summary.completed+'/'+summary.applicable],['Upcoming',summary.upcoming],['Overdue',summary.overdue],['Awaiting evaluation',summary.submitted+summary.evaluation_pending],['Bypassed',summary.bypassed],['Sync failures',summary.sync_failed],[(summary.score_provider==='demo'?'Demo average':'Average score'),summary.average_percentage==null?'—':summary.average_percentage+'%'],['Highest score',summary.highest_percentage==null?'—':summary.highest_percentage+'%']].map(([title,value])=><div key={title}><small>{title}</small><strong><RedNumber value={value}/></strong></div>)}</div>
       {isAdmin&&<p className="workspace-status">{summary.due} due today · {summary.in_progress} in progress · {summary.submitted} submitted · {summary.evaluation_pending} evaluation pending</p>}
       {summary.completion_percentage!=null&&<><div className="progress-label"><span>Applicable milestone completion</span><strong>{summary.completion_percentage}%</strong></div><ProgressBar label="Assessment completion" value={summary.completion_percentage}/></>}
     </GlassCard>}
@@ -78,16 +81,16 @@ export default function Assessments() {
       <Notice feedback={feedback}/>{detail.error&&<p role="alert">{detail.error} <button className="text-link" onClick={refresh}>Retry</button></p>}
       {!a&&!detail.error&&<p role="status">Loading details…</p>}
       {a&&<>
-        <h3>Meriton AI – Assessment {String(a.sequence).padStart(2,'0')} · Day {a.milestone_day}</h3>
+        <h3>{a.provider_mode==='demo'?'Demonstration':'Meriton AI'} – Assessment {String(a.sequence).padStart(2,'0')} · Day {a.milestone_day}</h3>
         <p>{friendlyDate(a.scheduled_date)} · {label(a.status)}{a.original_scheduled_date!==a.scheduled_date?' · Originally '+friendlyDate(a.original_scheduled_date):''}</p>
-        {a.attempt&&<p>Attempt {a.attempt.number} · {a.attempt.provider_mode==='demo'?'Fictional demo':label(a.attempt.provider_mode)} · {label(a.attempt.sync_status)}{a.attempt.sync_error?' — '+a.attempt.sync_error:''}</p>}
+        {a.attempt&&<p>Attempt {a.attempt.number} · {a.attempt.provider_mode==='demo'?'Demonstration':label(a.attempt.provider_mode)} · {label(a.attempt.sync_status)}{a.attempt.sync_error?' — '+a.attempt.sync_error:''}</p>}
         <Score result={a.attempt?.result}/>
         <div className="assessment-actions">
-          {!isAdmin&&a.can_launch&&!questions.length&&<button className="ocean-button" disabled={disabled} onClick={()=>perform('launch')}>{a.status==='in_progress'?'Resume assessment':'Start assessment'}</button>}
+          {!isAdmin&&a.can_launch&&!quiz&&<button className="ocean-button" disabled={disabled} onClick={()=>perform('launch')}>{a.status==='in_progress'?'Resume assessment':'Start assessment'}</button>}
           {a.can_sync&&<button className="ocean-button" disabled={disabled} onClick={()=>perform('sync')}>Check evaluation</button>}
           {isAdmin&&a.can_exception&&<><button className="outline-button" disabled={disabled} onClick={()=>{setException('reschedule');setConfirmed(false);}}>Reschedule</button><button className="outline-button" disabled={disabled} onClick={()=>{setException('bypass');setConfirmed(false);}}>Bypass</button></>}
         </div>
-        {questions.length>0&&a.attempt?.status==='in_progress'&&<form className="assessment-form" onSubmit={e=>{e.preventDefault();perform('demo-submit',{attempt_id:a.attempt.id,version:a.attempt.version,answers:questions.map(q=>answers[q.id])});}}><h3>Fictional demonstration quiz</h3>{questions.map(q=><fieldset key={q.id}><legend>{q.prompt}</legend>{q.options.map((o,i)=><label key={i}><input type="radio" name={'question-'+q.id} checked={answers[q.id]===i} onChange={()=>setAnswers(old=>({...old,[q.id]:i}))} required/>{o}</label>)}</fieldset>)}<button className="ocean-button" disabled={disabled||questions.some(q=>answers[q.id]===undefined)}>Submit demonstration</button></form>}
+        {quiz&&a.attempt?.status==='in_progress'&&<DemoAssessmentQuiz key={quiz.assessment.attempt.id} initial={quiz} request={request} path={path+'/'+a.id} disabled={busy} onFinish={data=>{setQuiz(null);if(data)setFeedback({message:data.status==='completed'?'Demonstration evaluated. Result saved.':'Submission received. Check evaluation when ready.',error:false});refresh();}}/>}
         {exception&&<form className="assessment-form" onSubmit={e=>{e.preventDefault();perform(exception,{version:a.version,reason,confirmed,...(exception==='reschedule'?{scheduled_date:revised}:{})});}}>
           <h3>{label(exception)} assessment</h3>{exception==='reschedule'&&<label>Revised date<input type="date" min={assessments.snapshot?.organization_date} value={revised} onChange={e=>setRevised(e.target.value)} required/></label>}
           <label>Reason<textarea value={reason} minLength={5} maxLength={1000} onChange={e=>setReason(e.target.value)} required/></label>

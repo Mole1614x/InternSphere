@@ -47,3 +47,5 @@ provider operations honestly.
 ## Phase 8.9 usage
 
 Pending means waiting, not all unfinished work. Select Pending explicitly to view those assignments; resume when ready. Open project attachments using Preview for supported clean/isolated files; ZIP and Office use Download. Administrators may retry security scans on quarantined submitted files if the trusted scanner is available; rejected files require a new revision. Analytics details explain scheduled, recorded and per-intern averages.
+
+Open Assessments → Manage question banks as admin to create or edit an assessment per department and milestone. Interns start a due assessment, select answers (each confirmed save persists), view the timer, and submit; expiry auto-grades saved choices. Results explicitly say demonstration, not Meriton verified.

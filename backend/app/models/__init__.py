@@ -14,3 +14,6 @@ __all__ += ["Project", "ProjectAssignment", "ProjectSubmission", "ProjectFile",
 
 from app.models.notification import Notification, NotificationPreference, BulkTaskOperation
 __all__ += ["Notification","NotificationPreference","BulkTaskOperation"]
+
+from app.models.assessment import DemoAssessmentTemplate, DemoAssessmentQuestion, DemoAssessmentChange
+__all__ += ["DemoAssessmentTemplate", "DemoAssessmentQuestion", "DemoAssessmentChange"]

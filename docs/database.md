@@ -107,3 +107,5 @@ constraints; actual provider recovery and storage backup are separate gates.
 ## Phase 8.9 migration
 
 0010_final_client_closure adds Pending constraints and immutable historical vocabulary, nullable scan engine/time, rejected status and 17 foreign-key covering indexes. Downgrade intentionally fails if it would lose newer task history or scan evidence.
+
+Migration 0011 adds department/milestone templates, question rows, administrative change history and timed snapshot fields on existing attempts. Existing result provenance is unchanged; guarded rollback prevents erasing real attempts.

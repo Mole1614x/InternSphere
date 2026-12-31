@@ -83,3 +83,5 @@ download requires cleared scan status. See [security](security.md) and
 ## Phase 8.9 closure
 
 Task state, audit and scan evidence persist in PostgreSQL. The project service validates bytes and consults a private ClamAV daemon before release. Preview checks authorization and original digest; the frontend creates only bounded typed blob URLs. See the [data flow and gates](../phases/Phase-8.9.md).
+
+The interchangeable assessment provider boundary selects an explicit backend environment setting. Department template snapshots and deadline processing preserve the established schedules/attempts/results/history architecture. [Flow and provider guide](assessment-provider.md).

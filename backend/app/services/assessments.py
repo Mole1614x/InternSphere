@@ -8,7 +8,7 @@ from sqlalchemy.orm import selectinload, joinedload
 from app.models import (AssessmentSchedule, AssessmentAttempt, AssessmentHistory,
                         AssessmentResult, AssessmentException, InternProfile, User)
 from app.services.timeline import milestones, organization_today
-from app.services import meriton
+from app.services import meriton, demo_assessments
 
 STATES = ("upcoming", "due", "overdue", "in_progress", "submitted", "evaluation_pending", "completed", "bypassed")
 ONGOING = ("in_progress", "submitted", "evaluation_pending")
@@ -75,7 +75,9 @@ def attempt_public(attempt):
     return dict(id=attempt.id, number=attempt.number, status=attempt.status, version=attempt.version,
                 launched_at=attempt.launched_at, submitted_at=attempt.submitted_at, completed_at=attempt.completed_at,
                 provider_mode=attempt.provider_mode, sync_status=attempt.sync_status,
-                sync_error=attempt.sync_error, result=result_public(attempt.result))
+                sync_error=attempt.sync_error, result=result_public(attempt.result),
+                title=attempt.demo_title,deadline_at=attempt.demo_deadline_at,
+                question_count=len(attempt.demo_questions) if attempt.demo_questions is not None else None)
 
 
 def assessment_public(row, today):
@@ -90,7 +92,7 @@ def assessment_public(row, today):
                 days_until=(row.scheduled_date-today).days, created_at=row.created_at, updated_at=row.updated_at,
                 version=row.version, attempt=attempt_public(attempt) if attempt else None,
                 provider_mode=attempt.provider_mode if attempt else mode, provider_available=available,
-                can_launch=bool(eligible and available and status in ("due","overdue","in_progress")),
+                can_launch=bool(available and ((eligible and status in ("due","overdue")) or (profile.user.is_active and status=="in_progress"))),
                 can_sync=bool(available and status in ("submitted","evaluation_pending")),
                 can_exception=row.status == "scheduled" and not attempt)
 
@@ -114,9 +116,10 @@ def summary(rows):
     # Never combine scores across provider provenance; historical demo scores remain
     # explicitly labelled even if live mode is later enabled.
     excluded = sum(r["status"] == "completed" and (r.get("attempt") or {}).get("provider_mode") == "demo" for r in rows) if mode != "demo" else 0
-    counts["completed"] -= excluded
+    other_excluded=sum(r["status"]=="completed" and (r.get("attempt") or {}).get("provider_mode")=="real" for r in rows) if mode=="demo" else 0
+    counts["completed"] -= excluded+other_excluded
     chosen = scores.get(mode, [])
-    return dict(**counts,demo_completions_excluded=excluded,total=len(rows),applicable=applicable,
+    return dict(**counts,demo_completions_excluded=excluded,other_provider_completions_excluded=other_excluded,total=len(rows),applicable=applicable,
                 completion_percentage=round(100*counts["completed"]/applicable,2) if applicable else None,
                 evaluated=len(chosen),average_percentage=round(sum(chosen)/len(chosen),2) if chosen else None,
                 highest_percentage=max(chosen) if chosen else None,
@@ -177,10 +180,13 @@ def require_eligibility(row, today):
 def launch(db, actor, schedule_id):
     row = lookup(db,schedule_id,actor,lock=True)
     today = organization_today()
-    require_eligibility(row,today)
+    attempt = row.attempts[-1] if row.attempts else None
+    if attempt and expire_attempt(db,row,attempt):
+        save(db)
+        return {"assessment":assessment_public(row,today),"launch_url":"/intern/assessments","questions":[],"answers":[],"server_now":clock()}
+    if not attempt:require_eligibility(row,today)
     if row.status not in ("scheduled","in_progress"):
         fail("Assessment cannot be launched in its current state.")
-    attempt = row.attempts[-1] if row.attempts else None
     provider = provider_for(row,attempt)
     try:
         if attempt:
@@ -192,46 +198,116 @@ def launch(db, actor, schedule_id):
             dest = meriton.validate_destination(response.destination,provider.mode)
             if not all(isinstance(ref,str) and 0 < len(ref) <= 200 for ref in (response.assessment_reference,response.attempt_reference)):
                 raise meriton.ProviderError("Invalid provider reference.")
+            # Lock the definition and snapshot exactly the selected version.
+            kwargs={}
+            launched=clock()
+            if provider.mode=="demo":
+                template=demo_assessments.rule(db,row.profile.department_id,row.sequence)
+                if not template or not template.questions:
+                    fail("No demonstration assessment is configured for this department and milestone. Contact your administrator.",409)
+                snapshot=provider.snapshot(template)
+                kwargs=dict(demo_template_id=template.id,demo_template_version=template.version,demo_title=template.title,
+                            demo_deadline_at=launched+timedelta(seconds=template.duration_seconds),
+                            demo_questions=snapshot,demo_answers=[None]*len(snapshot))
             attempt = AssessmentAttempt(intern_profile_id=row.intern_profile_id, number=1,
-                status="in_progress", launched_at=clock(), external_assessment_reference=response.assessment_reference,
-                external_attempt_reference=response.attempt_reference, provider_mode=provider.mode, sync_status="ready")
+                status="in_progress", launched_at=launched, external_assessment_reference=response.assessment_reference,
+                external_attempt_reference=response.attempt_reference, provider_mode=provider.mode, sync_status="ready",**kwargs)
             row.attempts.append(attempt)
             row.status,row.version="in_progress",row.version+1
             db.flush()
-            history(row,"launched",actor.id,attempt,changes={"provider_mode":provider.mode})
+            history(row,"launched",actor.id,attempt,changes={"provider_mode":provider.mode,"demo_template_version":attempt.demo_template_version})
             save(db)
     except (meriton.ProviderError, TimeoutError):
         history(row,"provider_failure",actor.id,attempt,reason="Provider launch failed.")
         save(db)
         fail("Assessment provider could not launch the attempt. Retry later.",503)
-    return {"assessment":assessment_public(row,today),"launch_url":dest,
-            "questions":provider.questions() if provider.mode=="demo" else []}
+    questions=provider.questions(attempt.demo_questions) if provider.mode=="demo" else []
+    return {"assessment":assessment_public(row,today),"launch_url":dest,"questions":questions,
+            "answers":attempt.demo_answers if attempt.demo_questions is not None else [None]*len(questions),"server_now":clock()}
 
 
-def demo_submit(db, actor, schedule_id, payload):
-    row = lookup(db,schedule_id,actor,lock=True)
-    attempt = row.attempts[-1] if row.attempts else None
-    provider = provider_for(row,attempt)
-    if provider.mode != "demo":
-        fail("Demonstration submissions are disabled.",404)
-    if not attempt or attempt.id != payload.attempt_id or attempt.provider_mode != "demo":
+def finalize_demo(db,row,attempt,actor_id=None,expired=False):
+    """Complete one timed attempt under the schedule lock; no client score/time."""
+    if attempt.status!="in_progress" or attempt.demo_questions is None:return False
+    provider=meriton.DemoAssessmentProvider()
+    attempt.demo_score=provider.evaluate(attempt.demo_questions,attempt.demo_answers)
+    attempt.status="submitted"
+    attempt.submitted_at=attempt.demo_deadline_at if expired else clock()
+    row.status="submitted"
+    history(row,"submitted",actor_id,attempt,reason="Time expired; saved answers submitted automatically." if expired else None,
+            changes={"provider_mode":"demo","automatic":expired})
+    result=validated_result(attempt,provider.result(attempt))
+    attempt.result=AssessmentResult(**result)
+    attempt.status="completed";attempt.completed_at=result["evaluated_at"];attempt.version+=1
+    row.status="completed";row.version+=1
+    history(row,"completed",actor_id,attempt,changes={"provider_mode":"demo","percentage":str(result["percentage"]),"automatic":expired})
+    return True
+
+
+def expire_attempt(db,row,attempt):
+    if attempt and attempt.status=="in_progress" and attempt.provider_mode=="demo" and attempt.demo_deadline_at and attempt.demo_deadline_at<=clock():
+        return finalize_demo(db,row,attempt,expired=True)
+    return False
+
+
+def expire_due(db,intern_id=None,schedule_id=None,limit=100):
+    # Row-lock schedules, not attempts, matching all mutation paths. No user
+    # lock is required by the worker; it never updates user/profile data.
+    stmt=select(AssessmentSchedule).join(AssessmentAttempt,AssessmentAttempt.schedule_id==AssessmentSchedule.id).where(
+        AssessmentAttempt.status=="in_progress",AssessmentAttempt.provider_mode=="demo",
+        AssessmentAttempt.demo_deadline_at<=clock())
+    if intern_id is not None:stmt=stmt.join(InternProfile,InternProfile.id==AssessmentSchedule.intern_profile_id).where(InternProfile.user_id==intern_id)
+    if schedule_id is not None:stmt=stmt.where(AssessmentSchedule.id==schedule_id)
+    stmt=stmt.order_by(AssessmentAttempt.demo_deadline_at,AssessmentSchedule.id).limit(limit).with_for_update(of=AssessmentSchedule,skip_locked=True).options(*load_options()).execution_options(populate_existing=True)
+    rows=db.scalars(stmt).unique().all()
+    if any([expire_attempt(db,row,row.attempts[-1] if row.attempts else None) for row in rows]):
+        save(db)
+
+
+def demo_command(db,actor,schedule_id,payload,submit=False):
+    row=lookup(db,schedule_id,actor,lock=True)
+    attempt=row.attempts[-1] if row.attempts else None
+    if not attempt or attempt.id!=payload.attempt_id or attempt.provider_mode!="demo":
         fail("No matching demonstration attempt.")
-    if attempt.status != "in_progress":
-        # A network retry cannot regrade or change previously submitted answers.
+    if attempt.status=="completed":
         return assessment_public(row,organization_today())
-    if attempt.version != payload.version:
-        fail("Assessment changed. Refresh and retry.")
+    # A late request never replaces the last server-accepted answers.
+    if expire_attempt(db,row,attempt):
+        save(db);return assessment_public(row,organization_today())
+    provider=provider_for(row,attempt)
+    if provider.mode!="demo":fail("Demonstration submissions are disabled.",404)
+    if attempt.status!="in_progress":return assessment_public(row,organization_today())
+    if attempt.version!=payload.version:fail("Assessment changed. Refresh and resume.")
+    # A started timed attempt may finish even as the internship day rolls over.
+    # Active account/auth version is revalidated by lookup.
+    if attempt.demo_questions is not None:
+        try:answers=provider.validate_answers(attempt.demo_questions,payload.answers)
+        except meriton.ProviderError:fail("Invalid demonstration answers.",422)
+        attempt.demo_answers=answers
+        if submit:
+            finalize_demo(db,row,attempt,actor.id)
+        else:
+            attempt.version+=1
+        save(db)
+        return assessment_public(row,organization_today())
+    # Legacy in-flight v1 attempts retain their original three-question semantics.
+    if not submit:fail("Resume or submit your legacy demonstration attempt.",409)
     require_eligibility(row,organization_today())
-    try:
-        score = provider.submit(payload.answers)
-    except meriton.ProviderError:
-        fail("Invalid demonstration answers.",422)
+    try:score=provider.submit(payload.answers)
+    except meriton.ProviderError:fail("Invalid demonstration answers.",422)
     attempt.demo_score=score
     attempt.status,attempt.submitted_at,attempt.version="submitted",clock(),attempt.version+1
     row.status,row.version="submitted",row.version+1
     history(row,"submitted",actor.id,attempt)
-    save(db)
-    return assessment_public(row,organization_today())
+    save(db);return assessment_public(row,organization_today())
+
+
+def demo_submit(db,actor,schedule_id,payload):
+    return demo_command(db,actor,schedule_id,payload,True)
+
+
+def demo_save(db,actor,schedule_id,payload):
+    return demo_command(db,actor,schedule_id,payload,False)
 
 
 def number(value):

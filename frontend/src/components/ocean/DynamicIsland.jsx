@@ -102,7 +102,7 @@ function InternDetails({ data, base, close, startSample }) {
       title: 'Sample working hours', compact: 'Working · 4.5 / 8 h', description: 'Sample productive work progress',
       tone: 'green', progress: 56, dismissible: true, route: 'work-hours' });
     publish({ scope, role, id: 'demo-assessment', source: 'preview', type: 'warning', priority: 1,
-      title: 'Upcoming assessment', compact: 'Assessment due', description: 'Sample Meriton AI reminder · Day 30',
+      title: 'Upcoming assessment', compact: 'Assessment due', description: 'Sample demonstration assessment reminder · Day 30',
       tone: 'amber', dismissible: true, route: 'assessments', expiresAt: now + 12000 });
   }
   return <>

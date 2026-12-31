@@ -4,8 +4,8 @@ This phase closes application-controlled gaps against Object Automation's ten mo
 
 | Workstream | Implementation / remaining gate |
 |---|---|
-| 8.9.1 Meriton | Existing adapter protocol kept fail-closed; no invented endpoints or unauthorized credentials. Real launch/result contract pending vendor. |
-| 8.9.2 Demonstration | Isolated local PostgreSQL + opt-in demo, server-derived fictional quiz results. Real assessments/production data never seeded. |
+| 8.9.1 Provider | Client-permitted DemoAssessmentProvider selected for current release; reserved MeritonAssessmentProvider remains unavailable, no fabricated endpoints. |
+| 8.9.2 Demonstration | Six department banks, admin question definitions, timed persistent attempts, actual auto-scoring, reminders, analytics. Separate demo provenance; no real Meriton claims. |
 | 8.9.3 Storage | Existing private Supabase adapter, opaque keys, validation, request limits, storage reconciliation. Live bucket and server-only credential pending. |
 | 8.9.4 Previews | Owner/admin authorization; admin cannot see drafts; SHA-256 and size checked. Static raster/PDF/video and escaped code/text, bounded reads, no-store, object URL cleanup. Office and ZIP use download only. |
 | 8.9.5 Scanning | ClamAV INSTREAM real protocol, private daemon only, explicit clean verdict and timestamp, reject or quarantine errors. Admin retries submitted quarantine with original hash verified; no manual override. Deployment and real antivirus signature test pending. |
@@ -35,7 +35,7 @@ Migration `0010_final_client_closure` extends task and file constraints, adds sc
 
 ## Operator acceptance gates
 
-- **Meriton AI:** [Object Automation's Meriton product page](https://object-automation.com/meriton) describes the platform, not a developer API. Obtain authorized documentation for API base and trusted origins, tenant/sandbox, authentication and scopes, candidate/schedule identifiers, launch/create attempt, retrieval of results, result status/score normalization, signed webhook and replay policy (if offered), limits/idempotency, error handling and authorized test records. Until then keep `MERITON_MODE=disabled` and `MERITON_DEMO_ENABLED=false` in production. Never enter credentials in Git or chat.
+- **Meriton AI:** [Object Automation's Meriton product page](https://object-automation.com/meriton) describes the platform, not a developer API. Obtain authorized documentation for API base and trusted origins, tenant/sandbox, authentication and scopes, candidate/schedule identifiers, launch/create attempt, retrieval of results, result status/score normalization, signed webhook and replay policy (if offered), limits/idempotency, error handling and authorized test records. The owner confirmed no contract this cycle; explicitly set `ASSESSMENT_PROVIDER=demo` after the new migration and safe deployment. The reserved Meriton provider remains disabled/unavailable. Never enter credentials in Git or chat.
 - **Supabase:** Create a private bucket named `intersphere-projects` in the existing project dashboard (not via direct storage schema SQL). Set per-object limit consistent with 8 MiB; no public read/write policy. In Render set `PROJECT_STORAGE=supabase`, `PROJECT_SUPABASE_URL` to the project URL, `PROJECT_SUPABASE_BUCKET=intersphere-projects`, and `PROJECT_SUPABASE_SERVICE_KEY` to the server-only authorized legacy service-role key. Never use a publishable key or expose it to Vite. Check a dedicated fictional upload/download from an authorized test account after approval.
 - **Antivirus:** Deploy an approved, signature-updated ClamAV daemon reachable only from the backend on a private network; never publish clamd TCP to the internet. Set `PROJECT_SCANNER=clamd`, `PROJECT_CLAMD_HOST`, `PROJECT_CLAMD_PORT=3310`, `PROJECT_SCAN_TIMEOUT_SECONDS=15`. Verify benign and approved standard test-signature checks in isolation, outage, retries and private storage. If unavailable, keep quarantine. No paid service without approval.
 - **Recovery:** Verify plan-specific backup retention and RPO/RTO; authorize encrypted object and database backup, restore into separate environment, confirm row/constraint/digest parity. CI backup is disposable, not proof of production recovery.
@@ -50,7 +50,7 @@ Use the documented isolated test environment or private fictional design preview
 4. Start work, lunch pause/resume, sign out; verify productive time and refresh persistence.
 5. Inspect real work vs account status; use force-close with audit.
 6. Record present/absent/leave and review attendance coverage.
-7. Review automatic day-15 milestones; reschedule/bypass with reason; run **fictional** demo quiz only on isolated database and review result.
+7. Review automatic day-15 milestones; reschedule/bypass with reason; run the clearly labeled timed demonstration assessment, save answers, auto-evaluate and review results. Use synthetic records only in authorized isolated demo testing.
 8. Allocate project, upload fictional file, preview/download (isolated or clean scan only), submit, request revision and approve next version; review version history.
 9. Inspect intern attendance/work/task progress and results with filters.
 10. Review admin metrics, department comparison, exports, notifications and mobile island.
@@ -59,4 +59,9 @@ Use the documented isolated test environment or private fictional design preview
 
 Before merge, require backend PostgreSQL migration upgrade/check, regression suite and disposable downgrade/upgrade, frontend build/unit and authenticated browser tests, dependency checks and cross-browser smoke. The screenshot workflow archives actual captures in the CI artifact, with separate live-isolated demo execution/result and file preview/review captures. Branch results and provider deployment links belong to the PR evidence; no test count or production result is asserted before observed. Production records are not used for fixtures.
 
-**Classification:** release candidate, not a stable v1.0.0. Core workflows and demonstration are implemented, but actual vendor integration, production storage/scanning, production backup restoration and physical-device acceptance are external gates. No stable tag or 10/10 assertion until those pass.
+**Classification:** release candidate, not a stable v1.0.0. Core workflows and demonstration are implemented, but production enablement of the client-permitted assessment provider, production storage/scanning, production backup restoration and physical-device acceptance are gates; real Meriton integration is deferred by the owner, not a current-release requirement. No stable tag or 10/10 assertion until those pass.
+
+
+## Revised assessment acceptance (owner-approved)
+
+See [Assessment provider documentation](../docs/assessment-provider.md). Migration 0011 adds 30 department-specific starter MCQs, admin-controlled templates with audit, immutable snapshots, a backend deadline with periodic reconciliation and resume, automatic deterministic evaluation/scoring and provider-separated analytics. The existing private preview remains fictional. The original 0010 safety gates still apply. Real Meriton access is explicitly out of scope for this release.

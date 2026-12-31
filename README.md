@@ -201,3 +201,5 @@ calculation rules, architecture, endpoints, tests and known limitations.
 ## Final closure candidate
 
 See [Phase 8.9](phases/Phase-8.9.md) for the client traceability, demonstration walkthrough, release gates and operator configuration. This remains a release candidate; real Meriton, production private storage/scanning and recovery acceptance are not verified.
+
+The owner-approved current assessment solution is the operational, timed MCQ demonstration provider. See [assessment provider](docs/assessment-provider.md) for configuration, admin/ intern workflow, provenance and future Meriton contract boundary.

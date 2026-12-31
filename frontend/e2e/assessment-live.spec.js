@@ -16,15 +16,19 @@ test('live demo attempt persists, admin bypasses with audit',async({page,browser
   await page.locator('.assessment-card').filter({has:page.getByRole('heading',{name:'Assessment 01',exact:true})}).getByRole('button',{name:'View details'}).click();
   const d=page.getByLabel('Assessment details');
   await d.getByRole('button',{name:'Start assessment'}).click();
-  await expect(d.getByRole('heading',{name:'Fictional demonstration quiz'})).toBeVisible();
+  await expect(d.getByRole('heading',{name:'Demonstration assessment'})).toBeVisible();
   await capture(page,'assessment-execution');
   await page.reload();
   await d.getByRole('button',{name:'Resume assessment'}).click();
-  await d.getByLabel('GET',{exact:true}).check();await d.getByLabel('WHERE',{exact:true}).check();await d.getByLabel('True',{exact:true}).check();
+  await expect(d.getByRole('timer')).toBeVisible();
+  await d.getByLabel('Generalization to unseen data',{exact:true}).check();
+  await expect(d.getByText('1 / 5 answered',{exact:true})).toBeVisible();
+  await page.reload();await d.getByRole('button',{name:'Resume assessment'}).click();
+  await expect(d.getByLabel('Generalization to unseen data',{exact:true})).toBeChecked();
+  for(const answer of ['Regularization','The target value to predict','Precision','To estimate generalization without training leakage']){
+    await d.getByLabel(answer,{exact:true}).check();
+  }
   await d.getByRole('button',{name:'Submit demonstration'}).click();
-  await d.getByRole('button',{name:'Check evaluation'}).click();
-  await expect(d.getByText('Evaluation pending. Check again later.',{exact:true})).toBeVisible();
-  await d.getByRole('button',{name:'Check evaluation'}).click();
   await expect(d.locator('.assessment-score')).toHaveText('100%');
   await page.reload();await expect(d.locator('.assessment-score')).toHaveText('100%');await capture(page,'assessment-demo-result');
   const ctx=await browser.newContext({baseURL:'http://127.0.0.1:4173'});

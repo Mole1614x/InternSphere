@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     app_env: Literal["production", "development", "test"] = "production"
     meriton_mode: Literal["disabled", "demo", "real"] = "disabled"
     meriton_demo_enabled: bool = False
+    # Explicit operator selection supersedes legacy, isolated-demo-only flags.
+    assessment_provider: Literal["disabled", "demo", "meriton"] | None = None
+    assessment_expiry_poll_seconds: int = Field(default=15, ge=5, le=120)
 
     notification_reminder_days: int = Field(default=3, ge=0, le=14)
 

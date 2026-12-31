@@ -54,7 +54,7 @@ jobs:
       - name: Test live authentication and frontend-to-backend proxy
         run: |
           export RUN_AUTH_E2E=1
-          export APP_ENV=test MERITON_MODE=demo MERITON_DEMO_ENABLED=true
+          export APP_ENV=test ASSESSMENT_PROVIDER=demo MERITON_MODE=demo MERITON_DEMO_ENABLED=true
           export PROJECT_STORAGE=local PROJECT_LOCAL_ROOT=$(mktemp -d) PROJECT_ALLOW_ISOLATED_UNSCANNED=true
           export JWT_SECRET_KEY=$(openssl rand -hex 32)
           export AUTH_E2E_ADMIN_PASSWORD=$(openssl rand -hex 18)

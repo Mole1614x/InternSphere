@@ -8,5 +8,5 @@ export function assessmentTiming(item) {
 export function friendlyDate(date) { return new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(date+'T00:00:00Z')); }
 export function nextDisplay(item) {
   if(!item)return null;
-  return { title:'Meriton AI – Assessment '+String(item.sequence).padStart(2,'0'),milestone:'Day '+item.milestone_day+' · '+friendlyDate(item.scheduled_date),timing:assessmentTiming(item),...item };
+  return { title:(item.provider_mode==='demo'?'Demonstration – Assessment ':'Meriton AI – Assessment ')+String(item.sequence).padStart(2,'0'),milestone:'Day '+item.milestone_day+' · '+friendlyDate(item.scheduled_date),timing:assessmentTiming(item),...item };
 }

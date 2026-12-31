@@ -32,3 +32,5 @@ Read X-Request-ID for support; never paste passwords or tokens into tickets.
 ## Phase 8.9 additions
 
 Task GET filters: status=pending means exact Pending; status=open includes every unfinished status. Summary pending remains aggregate for compatibility; pending_status is exact. Project file GET /api/v1/{role}/projects/assignments/{id}/files/{file_id}/preview is owner/role guarded; 415 unsupported, 423 quarantined/rejected, 413 over preview limit, 503 unavailable/integrity failure. Admin POST /api/v1/admin/projects/assignments/{id}/files/{file_id}/rescan accepts only the assignment version and requires configured scanner; no caller-supplied verdict. Analytics adds average_scheduled_day_seconds, average_recorded_day_seconds, average_per_intern_seconds.
+
+The [assessment provider API guide](assessment-provider.md#api) specifies the admin template CRUD and intern launch/save/submit contracts, including timeout handling and legacy sync.

@@ -74,3 +74,5 @@ devices, provider recovery and sustained production load remain unverified.
 ## Phase 8.9 regression and screenshots
 
 CI covers exact Pending vs open, owner-scoped preview, quarantine and admin retry, ClamAV protocol replies, frontend flows and migration 0010. The frontend job uploads fictional captures as a phase89-screenshots artifact. No real production credentials or fixture writes. See [acceptance gates](../phases/Phase-8.9.md).
+
+The revised assessment suite covers department defaults, milestone overrides, owner/admin scope, immutable configuration after launch, partial answers, timeout recovery, score correctness and provider modes. See [assessment provider](assessment-provider.md).

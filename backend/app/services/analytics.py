@@ -117,7 +117,7 @@ def assessment_metrics(rows):
         overdue=sum(r["status"]=="overdue" for r in rows),
         evaluation_pending=sum(r["status"] in ("submitted","evaluation_pending") for r in rows),
         provider_failures=sum(r["provider_failed"] for r in rows),
-        demo_excluded=sum(r["demo_excluded"] for r in rows),completion_percentage=ratio(len(completed),len(applicable)),
+        demo_excluded=sum(r["demo_excluded"] for r in rows),other_provider_excluded=sum(r.get("other_provider_excluded",False) for r in rows),completion_percentage=ratio(len(completed),len(applicable)),
         evaluated=len(scores),average_percentage=round(sum(scores)/len(scores),2) if scores else None,
         highest_percentage=max(scores) if scores else None)
 
@@ -164,6 +164,8 @@ def collect(db, *, owner=None, department_id=None, intern_id=None, start=None, e
                  title=t.title,date=t.scheduled_date,deadline=t.due_date,status=t.status,
                  completed_at=t.completed_at,overdue=t.due_date<today and t.status!="completed")
         if not task_status or row["status"]==task_status: tasks.append(row)
+    from app.services.assessments import expire_due
+    if wants("assessments"):expire_due(db,intern_id=owner)
     assessments=[]; demo=meriton.adapter().mode=="demo"
     stmt=select(AssessmentSchedule).options(selectinload(AssessmentSchedule.attempts).joinedload(AssessmentAttempt.result)).where(
         AssessmentSchedule.intern_profile_id.in_(pid),AssessmentSchedule.scheduled_date.between(start,end),
@@ -173,7 +175,7 @@ def collect(db, *, owner=None, department_id=None, intern_id=None, start=None, e
         if not p.joining_date<=a.scheduled_date<=p.end_date: continue
         attempt=a.attempts[-1] if a.attempts else None
         result=attempt.result if attempt else None
-        excluded=bool(attempt and attempt.provider_mode=="demo" and not demo and a.status!="bypassed")
+        excluded=bool(attempt and attempt.provider_mode==("real" if demo else "demo") and a.status!="bypassed")
         state=a.status
         if excluded:
             state="scheduled"  # fictional execution never satisfies an operational obligation
@@ -181,7 +183,7 @@ def collect(db, *, owner=None, department_id=None, intern_id=None, start=None, e
         score=float(result.percentage) if result and result.percentage is not None and not excluded and result.provider_mode==("demo" if demo else "real") else None
         row=dict(id=a.id,title=f"Assessment {a.sequence}",intern_user_id=u.id,intern_name=u.full_name,
                  department_id=p.department_id,date=a.scheduled_date,status=state,score=score,
-                 provider=attempt.provider_mode if attempt else None,demo_excluded=excluded,
+                 provider=attempt.provider_mode if attempt else None,demo_excluded=bool(excluded and attempt.provider_mode=="demo"),other_provider_excluded=bool(excluded and attempt.provider_mode=="real"),
                  provider_failed=bool(attempt and attempt.sync_status=="failed" and not excluded))
         if not assessment_status or row["status"]==assessment_status: assessments.append(row)
     projects=[]

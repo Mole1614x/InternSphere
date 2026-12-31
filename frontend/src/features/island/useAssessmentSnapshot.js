@@ -6,7 +6,7 @@ export function validAssessmentSnapshot(s) {
   const states=['upcoming','due','overdue','in_progress','submitted','evaluation_pending','completed','bypassed'];
   const x=s?.summary;
   return Boolean(x&&states.concat(['total','applicable','sync_failed','evaluated']).every(k=>Number.isSafeInteger(x[k])&&x[k]>=0)
-    && x.total===states.reduce((n,k)=>n+x[k],0)+(x.demo_completions_excluded??0)&&x.applicable===x.total-x.bypassed
+    && x.total===states.reduce((n,k)=>n+x[k],0)+(x.demo_completions_excluded??0)+(x.other_provider_completions_excluded??0)&&x.applicable===x.total-x.bypassed
     && (x.completion_percentage===null||Number.isFinite(x.completion_percentage)&&x.completion_percentage>=0&&x.completion_percentage<=100)
     && ['demo','real','unavailable'].includes(s.provider_mode)&&Array.isArray(s.events)&&typeof s.organization_date==='string');
 

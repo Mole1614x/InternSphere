@@ -11,12 +11,12 @@ See existing Render deployment configuration before changing it.
 Set secrets in the respective provider dashboard, never Git:
 - APP_ENV=production, AUTH_COOKIE_SECURE=true, JWT_SECRET_KEY (unique random ≥32 characters), JWT_ACCESS_TOKEN_MINUTES, ORGANIZATION_TIMEZONE.
 - PostgreSQL connection: POSTGRES_HOST, POSTGRES_PORT, POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD. Confirm Supabase connection/pooler hostname, supported SSL mode and credentials with the provider.
-- MERITON_MODE=disabled (or leave default unavailable); MERITON_DEMO_ENABLED=false. Do not activate demo against real data.
+- ASSESSMENT_PROVIDER=demo explicitly enables the client-permitted timed MCQ engine and labels all results as demonstration. Use only authorized accounts; never seed production. ASSESSMENT_PROVIDER=meriton is reserved/unavailable. See [provider guide](assessment-provider.md).
 - PROJECT_STORAGE disabled until authorized private bucket provisioning; PROJECT_SUPABASE_URL, PROJECT_SUPABASE_SERVICE_KEY, PROJECT_SUPABASE_BUCKET server-side only. PROJECT_ALLOW_ISOLATED_UNSCANNED=false. Configure size/rate limits from .env.example.
 - NOTIFICATION_REMINDER_DAYS according to organizational policy.
 
 ## Promotion
-PR → GitHub backend, frontend, dependency checks → approved merge → Vercel and Render build → read-only health/ready, correct commit and login smoke → release decision. Keep branch history and previous deploy ID. Phase 8.9 adds 0010_final_client_closure. Review the non-lossy rollback guard and [operator gates](../phases/Phase-8.9.md).
+PR → GitHub backend, frontend, dependency checks → approved merge → Vercel and Render build → read-only health/ready, correct commit and login smoke → release decision. Keep branch history and previous deploy ID. Phase 8.9 adds 0010_final_client_closure and 0011_demo_assessment_engine. Review the non-lossy rollback guard and [operator gates](../phases/Phase-8.9.md).
 
 ## Monitoring and recovery
 Check /health (liveness, not DB) and /ready (database connection, 503 on outage).

@@ -13,7 +13,7 @@ See the individual phase reports and [test plan](testing.md). The [Phase 8.9 rel
 | 4. Eight productive hours, multiple breaks, refresh persistence, authoritative timestamps | work API and server snapshots; 0006; work tests | Implemented; configured organization date/cutoff; no client-supplied productive time |
 | 5. Separate account, work and task status; administrative termination and audit | identity, work, task models; force-close API | Implemented; “Launched” is represented by explicit force-close, not an ambiguous account state |
 | 6. Date-wise present, absent, leave, monthly summaries and filters | attendance and work records; analytics | Implemented; non-working/unmarked days distinguished |
-| 7. Duration, inclusive end date, 15-day milestones, reschedule/bypass history, reminders, results | 0004, 0007; timeline, assessment validation and PostgreSQL tests | Core implemented; official Meriton credentials/API absent; demo isolated only. Real launch/results blocked |
+| 7. Duration, inclusive end date, 15-day milestones, reschedule/bypass history, reminders, results | 0004, 0007; timeline, assessment validation and PostgreSQL tests | Client-approved demonstration engine: timed department MCQs, persistent scoring and admin banks; production explicit provider configuration/verification pending. Meriton real access deferred. |
 | 8. Project workspace, assignments, drafts, versioned uploads, reviews and revisions | project models, private storage adapter and quarantine; 0008; project tests | Core implemented; bounded authorized previews and real ClamAV protocol implemented; live bucket/scanner not configured or verified; quarantine/rejection blocks access |
 | 9. Intern analytics, work/attendance/tasks/assessment/project summaries | intern analytics and performance; phase 7 tests | Implemented; data scoped to authenticated identity |
 | 10. Admin organization analytics, filtering, comparisons and reports | admin analytics, scope and range validation; 0009; phase 7 tests | Implemented; exact filters depend on metric and API; no blanket claim of all cross-filter combinations |
@@ -22,7 +22,7 @@ See the individual phase reports and [test plan](testing.md). The [Phase 8.9 rel
 
 ## External prerequisites
 
-- Authorized Meriton API specification, credentials, integration environment and result contract.
+- Future Meriton integration only: authorized API specification, credentials and result contract. Current release uses the owner-approved demonstration provider.
 - Private storage bucket/service-role configuration and an approved malware scanner with a reliable quarantine/release workflow.
 - Provider backup plan, encrypted backup of project objects, RPO/RTO approval and authorized isolated restoration exercise.
 - Physical macOS/Windows/iOS/Android browser verification; optional push delivery service not configured.
