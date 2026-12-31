@@ -65,3 +65,6 @@ app.include_router(analytics_router, prefix="/api/v1")
 
 from app.api.v1.notifications import router as notifications_router
 app.include_router(notifications_router, prefix="/api/v1")
+
+from app.api.v1.bulk_tasks import router as bulk_tasks_router
+app.include_router(bulk_tasks_router, prefix="/api/v1")
