@@ -20,10 +20,10 @@ FROM pg_tables WHERE schemaname='public' ORDER BY tablename
 \gexec
 SQL
   psql_db "$db" > "$tmp/$db.constraints" <<'SQL'
-SELECT conrelid::regclass::text || ':' || conname || ':' || pg_get_constraintdef(oid)
-FROM pg_constraint WHERE connamespace='public'::regnamespace ORDER BY conrelid::regclass::text, conname;
+SELECT json_build_array(conrelid::regclass::text, conname, contype, convalidated, pg_get_constraintdef(oid, true))::text
+FROM pg_constraint WHERE connamespace='public'::regnamespace ORDER BY 1;
 SQL
 done
 diff -q "$tmp/$source_db.counts" "$tmp/$restore_db.counts"
-diff -q "$tmp/$source_db.constraints" "$tmp/$restore_db.constraints"
+diff -u "$tmp/$source_db.constraints" "$tmp/$restore_db.constraints"
 echo "Disposable PostgreSQL dump/restore verified: table row counts and constraints match."

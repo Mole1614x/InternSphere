@@ -12,7 +12,7 @@
 
 Baseline before Phase 8: prior main/develop CI passed, 115 backend, 31 frontend unit and 40 Chromium tests.
 The Phase 8 local frontend run passed 33; production entry bundle 473.56 →
-274.96 kB (gzip 136.78 → 88.05 kB). Local build succeeded in 311 ms.
+275.10 kB (gzip 136.78 → 88.10 kB). Local build succeeded in 285 ms.
 These are build measurements, not browser speed or production network SLAs.
 
 Prior Phase 7 isolated preview analytics correction: 1,178 synthetic rows,
@@ -30,3 +30,16 @@ P0: data loss, auth bypass, secret exposure. P1: core flow unavailable, unsafe
 upload, invalid counters. P2: non-blocking feature or UX defect. P3: cosmetic.
 Block promotion on unresolved P0/P1 or failed mandatory CI. Record each failed
 check, fix and rerun. See Phase 8 for branch-specific evidence.
+
+
+First Phase 8 isolated Analytics concurrency sample (same authenticated test
+administrator, disposable PostgreSQL, one warmup and one request per worker):
+| Concurrent requests | Mean ms | Median ms | p95 ms | Errors | req/s |
+|---:|---:|---:|---:|---:|---:|
+| 10 | 134.47 | 141.95 | 170.03 | 0 | 57.64 |
+| 25 | 287.51 | 267.48 | 393.87 | 0 | 61.38 |
+| 50 | 491.38 | 497.08 | 773.32 | 0 | 62.63 |
+
+Not 50 distinct accounts, not production performance, not a capacity
+certification. 100 users, CPU/memory and database pool saturation metrics
+were not measured.

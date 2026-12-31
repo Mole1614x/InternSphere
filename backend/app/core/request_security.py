@@ -17,6 +17,8 @@ class RequestSecurity:
     def __init__(self, app, max_body_bytes=MAX_BODY_BYTES):
         self.app = app
         self.max_body_bytes = max_body_bytes
+        # Replace Uvicorn's raw URL access log with the redacted event below.
+        logging.getLogger("uvicorn.access").disabled = True
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
