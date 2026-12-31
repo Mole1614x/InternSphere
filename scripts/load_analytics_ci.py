@@ -22,7 +22,7 @@ path = BASE + "/admin/analytics?record_page_size=20"
 with urlopen(Request(path, headers=headers), timeout=20) as r:
     assert r.status == 200
     r.read()
-for count in (10, 25, 50):
+for count in (10, 25, 50, 100):
     barrier = Barrier(count)
 
     def read(_):

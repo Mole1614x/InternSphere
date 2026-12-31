@@ -50,3 +50,56 @@ period, state, remarks, server completion timestamp and optimistic version.
 Task history references the assignment, actor and historical owner and records
 status/field changes. All mutations and history writes share one transaction.
 See [Phase 3 schema and ER diagram](../phases/Phase-3.md).
+
+
+## Current domain relationships (head 0009)
+
+The original identity ER diagram above is retained as the foundation. This
+domain-level diagram supplements it with the principal foreign-key relations;
+see the SQLAlchemy models and Alembic revisions for the complete columns,
+composite keys, indices, and constraints.
+
+```mermaid
+erDiagram
+    USERS ||--o| INTERN_PROFILES : identity
+    DEPARTMENTS ||--o{ INTERN_PROFILES : membership
+    INTERNSHIP_DURATIONS ||--o{ INTERN_PROFILES : duration
+    INTERN_PROFILES ||--o{ TASK_ASSIGNMENTS : assigned
+    TASK_ASSIGNMENTS ||--o{ TASK_HISTORY : changes
+    INTERN_PROFILES ||--o{ ATTENDANCE : daily
+    WORK_POLICIES ||--o{ ATTENDANCE : policy
+    ATTENDANCE ||--o{ WORK_SESSIONS : sessions
+    WORK_SESSIONS ||--o{ WORK_BREAKS : pauses
+    ATTENDANCE ||--o{ WORK_STATUS_HISTORY : audit
+    INTERN_PROFILES ||--o{ ASSESSMENT_SCHEDULES : milestones
+    ASSESSMENT_SCHEDULES ||--o{ ASSESSMENT_ATTEMPTS : attempts
+    ASSESSMENT_ATTEMPTS ||--o| ASSESSMENT_RESULTS : result
+    ASSESSMENT_SCHEDULES ||--o{ ASSESSMENT_HISTORY : audit
+    ASSESSMENT_SCHEDULES ||--o{ ASSESSMENT_EXCEPTIONS : overrides
+    DEPARTMENTS ||--o{ PROJECTS : owns
+    PROJECTS ||--o{ PROJECT_ASSIGNMENTS : allocated
+    INTERN_PROFILES ||--o{ PROJECT_ASSIGNMENTS : contributes
+    PROJECT_ASSIGNMENTS ||--o{ PROJECT_SUBMISSIONS : versions
+    PROJECT_SUBMISSIONS ||--o{ PROJECT_FILES : metadata
+    PROJECT_SUBMISSIONS ||--o{ PROJECT_REVIEWS : reviewed
+    PROJECTS ||--o{ PROJECT_HISTORY : audit
+    USERS ||--o{ NOTIFICATIONS : recipient
+    USERS ||--o{ NOTIFICATION_PREFERENCES : category
+    USERS ||--o{ BULK_TASK_OPERATIONS : actor
+```
+
+| Migration | Data domain and integrity |
+|---|---|
+| 0001–0003 | Users, roles, departments, intern profiles, durations, auth version and department constraints |
+| 0004 | Assessment schedules: unique intern/sequence, calendar bounds |
+| 0005 | Task assignments and append-only history: status, version, unique creation receipt |
+| 0006 | Work policies, per-day attendance, sessions, breaks, history: open-session and open-break uniqueness; server timestamps |
+| 0007 | Assessment attempts/results and exceptions/history: owner consistency, version, results per attempt |
+| 0008 | Project allocation, submissions, files/reviews, history and storage cleanup: unique versions and private object identifiers |
+| 0009 | Notifications, preferences and bulk-task receipts: recipient/event identity and replay safety |
+
+Analytics relies on the source records; charts are derived, not separately
+edited totals. The Phase 8 changes require no new migration. CI upgrades,
+checks model drift and exercises downgrade/re-upgrade only against disposable
+databases. The CI backup check compares restored row counts and schema
+constraints; actual provider recovery and storage backup are separate gates.
