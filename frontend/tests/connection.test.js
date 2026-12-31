@@ -76,3 +76,20 @@ test('request helper forwards caller headers and validates JSON', async () => {
     fetcher: async () => new Response('not json', { headers: { 'Content-Type': 'application/json' } }),
   }), ApiError);
 });
+
+test('slow reads have a bounded timeout and are not retried', async () => {
+  let calls = 0;
+  await assert.rejects(requestJson('/health', { timeoutMs: 10, fetcher: (_, {signal}) => {
+    calls++;
+    return new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), {once: true}));
+  }}), error => error instanceof ApiError && error.status === 408);
+  assert.equal(calls, 1);
+});
+
+test('caller cancellation remains distinguishable from a read timeout', async () => {
+  const controller = new AbortController();
+  const request = requestJson('/health', {signal: controller.signal, fetcher: (_, {signal}) =>
+    new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), {once: true}))});
+  controller.abort();
+  await assert.rejects(request, error => error.name === 'AbortError');
+});

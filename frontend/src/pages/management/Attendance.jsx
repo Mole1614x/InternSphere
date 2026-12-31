@@ -6,7 +6,7 @@ import {useIslandActivities} from '../../features/island/ActivityProvider.jsx';
 import {attendanceLabel,duration} from '../../features/work/time.js';
 import {RedNumber} from '../../components/ocean/WorkTimer.jsx';
 import {Heading,FeedState,query,useManagementFeed} from './shared.jsx';
-import {todayISO} from './WorkHours.jsx';
+import {todayISO} from '../../features/work/time.js';
 export function monthShift(date,amount){
   const d=new Date(date.slice(0,7)+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+amount);return d.toISOString().slice(0,10);
 }

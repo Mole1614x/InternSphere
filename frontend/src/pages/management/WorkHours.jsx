@@ -3,10 +3,8 @@ import {Link,useOutletContext} from 'react-router-dom';
 import GlassCard from '../../components/ocean/GlassCard.jsx';
 import WorkTimer,{RedNumber} from '../../components/ocean/WorkTimer.jsx';
 import {useIslandActivities} from '../../features/island/ActivityProvider.jsx';
-import {duration,stateLabel,attendanceLabel} from '../../features/work/time.js';
+import {duration,stateLabel,attendanceLabel,dateAdd,todayISO} from '../../features/work/time.js';
 import {Heading,FeedState,Pagination,query,useManagementFeed} from './shared.jsx';
-export const dateAdd=(date,days)=>new Date(Date.parse(date+'T00:00:00Z')+days*86400000).toISOString().slice(0,10);
-export const todayISO=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 export function stamp(value,timezone='Asia/Kolkata'){
   return value?new Date(value).toLocaleTimeString('en-IN',{timeZone:timezone,hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}):'—';
 }

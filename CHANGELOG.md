@@ -1,0 +1,19 @@
+# Changelog
+
+## Proposed release candidate — Phase 8 (not a stable release)
+- Request IDs, safe operational logging, API limits, headers, database parameter hiding.
+- Route-code splitting, portable cancellation and bounded read requests.
+- Password visibility, existing Ocean Glass appearance retained.
+- Isolated backup/restore verification in CI, security review and responsive tests.
+- Requirements, deployment/recovery, security, testing, API and user handover guides.
+- Release promotion contingent on CI, deployment evidence and external prerequisites.
+
+## Earlier phases
+- Phase 1: architecture, migration foundation, Ocean Glass role workspaces, Dynamic Island and CI.
+- Phase 2: authentication, department/intern management and internship dates.
+- Phase 3: daily tasks and task history.
+- Phase 4: work sessions, breaks, attendance and authoritative time tracking.
+- Phase 5: assessment lifecycle, scheduling, exception audit and isolated demo.
+- Phase 6: projects, versioned submissions, reviews and private storage/quarantine.
+- Phase 7: analytics, notifications, bulk tasks, export and analytics navigation optimization.
+See the individual phases/ reports for actual commit history and evidence.

@@ -5,7 +5,7 @@ import {Heading,query,useManagementFeed,useManagementRequest,Notice} from './sha
 import {useIslandActivities} from '../../features/island/ActivityProvider.jsx';
 import {RedNumber} from '../../components/ocean/WorkTimer.jsx';
 import {duration} from '../../features/work/time.js';
-import {todayISO} from './WorkHours.jsx';
+import {todayISO} from '../../features/work/time.js';
 
 const pct=v=>v==null?'—':v+'%';
 const label=s=>String(s??'—').replaceAll('_',' ');

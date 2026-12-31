@@ -4,9 +4,7 @@ const validService = (data) => data?.service === 'InternSphere';
 
 export async function checkConnection(options = {}) {
   // Bound slow database/network checks; a discarded render cancels both calls.
-  const timeout = AbortSignal.timeout(10000);
-  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
-  const request = { ...options, signal };
+  const request = { ...options, timeoutMs: options.timeoutMs ?? 10000 };
   const [health, readiness] = await Promise.allSettled([
     requestJson('/health', request),
     requestJson('/ready', { ...request, acceptedStatuses: [503] }),

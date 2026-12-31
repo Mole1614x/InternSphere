@@ -746,3 +746,14 @@ button.dynamic-island:active { transform: scale(.985); }
 .bulk-task-card{padding:20px}.bulk-task-card summary{cursor:pointer;font-weight:650}.bulk-task-card form{display:grid;gap:12px;margin-top:12px}
 
 .analytics-metric strong .work-number,.analytics-metric strong .clock-accent{font-size:inherit;opacity:1}.analytics-page>h1,.analytics-page .management-heading{margin-bottom:0}.analytics-page .analytics-metric>span:empty{display:none}
+
+/* Accessible password reveal; leave the existing Ocean Glass form intact. */
+.auth-password-input { position: relative; min-width: 0; }
+.auth-password-input input { width: 100%; padding-inline-end: 3.4rem; }
+.auth-password-input button {
+  position: absolute; inset-inline-end: .25rem; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center; width: 44px; height: 44px; color: inherit;
+  background: transparent; border: 0; border-radius: 12px;
+}
+.auth-password-input button:focus-visible { outline: 2px solid #0c8895; outline-offset: -3px; }
+input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]), textarea { cursor: text; caret-color: currentColor; }

@@ -9,7 +9,7 @@ export default defineConfig({
   reporter: 'list',
   use: {
     baseURL: 'http://127.0.0.1:4173',
-    browserName: 'chromium',
+    browserName: process.env.PLAYWRIGHT_BROWSER || 'chromium',
     launchOptions: process.env.PLAYWRIGHT_CHROMIUM_PATH
       ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } : {},
     viewport: { width: 1440, height: 900 },

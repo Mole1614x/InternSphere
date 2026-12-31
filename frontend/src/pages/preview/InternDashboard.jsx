@@ -5,7 +5,7 @@ import ProgressBar from '../../components/ocean/ProgressBar.jsx';
 import WorkspaceDate from '../../components/ocean/WorkspaceDate.jsx';
 import { useIslandActivities } from '../../features/island/ActivityProvider.jsx';
 import { useTaskActions } from '../management/taskActions.jsx';
-import { nextDisplay } from '../management/Assessments.jsx';
+import { nextDisplay } from '../../features/assessments/display.js';
 import { Notice } from '../management/shared.jsx';
 import WorkTimer, {WorkStats} from '../../components/ocean/WorkTimer.jsx';
 

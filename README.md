@@ -4,14 +4,20 @@
 
 InternSphere is an internship management and workspace platform for administrators and interns. It brings daily assignments, attendance, productive work-hour tracking, assessment scheduling, project submissions, and performance analytics into a single workspace.
 
-## Planned stack
+## Technology stack
 
-- Frontend: React, Vite, Tailwind CSS, Recharts
+- Frontend: React, Vite, Tailwind CSS, Lucide icons, CSS-based charts
 - Backend: Python, FastAPI
 - Database: PostgreSQL, SQLAlchemy, Alembic
 - Authentication: JWT with secure password hashing and role-based access
-- Testing: pytest, Node test runner
+- Testing: pytest, Node test runner, Playwright, GitHub Actions
 - Version control: Git and GitHub
+
+## Hosted application and handover
+
+[InternSphere](https://internsphere-rho.vercel.app) · [Phase 8](phases/Phase-8.md) · [Client requirements](docs/client-requirements.md) · [User guide](docs/user-guide.md) · [Deployment](docs/deployment.md) · [Security](docs/security.md) · [API](docs/api-documentation.md) · [Testing](docs/testing.md) · [Changelog](CHANGELOG.md)
+
+Repository: frontend/ React app, backend/ FastAPI and Alembic migrations, docs/ architecture and handover, phases/ implementation history, scripts/ isolated verification, .github/workflows/ CI.
 
 ## Design direction
 
@@ -21,7 +27,7 @@ Ocean Glass: cool icy-blue surfaces, teal accents, subtle glass ribbons, an expa
 
 For the implementation history, technology choices, diagrams and next-phase roadmap, see [Phase 1 documentation](phases/Phase-1.md) and the [advanced Dynamic Island architecture](docs/dynamic-island.md).
 
-The application is being implemented incrementally. The FastAPI service and PostgreSQL connectivity are implemented. The initial identity and organization models and Alembic migration are implemented. The React/Vite/Tailwind foundation, real API connection check and interactive Ocean Glass workspace design previews are implemented. The backend now includes JWT login, Argon2id passwords, role and ownership dependencies, first-login password change, token revocation, and administrator password reset. The browser login, mandatory first-login password change, logout and protected role-specific workspaces are implemented. Subsequent phases connect the remaining business modules.
+The application is being implemented incrementally. The FastAPI service and PostgreSQL connectivity are implemented. The initial identity and organization models and Alembic migration are implemented. The React/Vite/Tailwind foundation, real API connection check and interactive Ocean Glass workspace design previews are implemented. The backend now includes JWT login, Argon2id passwords, role and ownership dependencies, first-login password change, token revocation, and administrator password reset. The browser login, mandatory first-login password change, logout and protected role-specific workspaces are implemented. Phases 2–7 connect the business modules; Phase 8 strengthens production readiness. The official Meriton integration and production malware scanner remain external prerequisites.
 
 ### Start PostgreSQL (Docker Desktop / Compose)
 
