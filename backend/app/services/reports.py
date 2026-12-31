@@ -5,6 +5,7 @@ from datetime import date, datetime
 from xml.sax.saxutils import escape
 from fastapi import HTTPException
 from fastapi.responses import Response
+from app.services.analytics import summaries
 
 TYPES=("attendance","work","tasks","assessments","projects","intern","department","completion")
 FORMATS=("csv","xlsx","pdf")
@@ -31,6 +32,19 @@ def table(data,kind):
     elif kind in ("intern","completion"):
         columns=["name","department","joining_date","end_date","total_days","current_day","remaining_days","progress_percentage","internship_status","active"]
         rows=data["profiles"]
+        if kind=="intern":
+            columns+=["attendance_percentage","attendance_coverage","productive_seconds","task_completion","assessment_completion","average_score","project_completion"]
+            groups={}
+            for key,items in records.items():
+                for item in items:groups.setdefault(item["intern_user_id"],{"attendance":[],"tasks":[],"assessments":[],"projects":[]})[key].append(item)
+            expanded=[]
+            for profile in rows:
+                g=groups.get(profile["id"],{"attendance":[],"tasks":[],"assessments":[],"projects":[]})
+                m=summaries(g["attendance"],g["tasks"],g["assessments"],g["projects"])
+                expanded.append(profile|dict(attendance_percentage=m["attendance"]["attendance_percentage"],attendance_coverage=m["attendance"]["attendance_coverage"],
+                    productive_seconds=m["attendance"]["productive_seconds"],task_completion=m["tasks"]["completion_percentage"],assessment_completion=m["assessments"]["completion_percentage"],
+                    average_score=m["assessments"]["average_percentage"],project_completion=m["projects"]["completion_percentage"]))
+            rows=expanded
     elif kind=="department":
         columns=["name","total","active","attendance_percentage","attendance_coverage","productive_seconds","task_completion","assessment_completion","project_completion"]
         rows=[dict(name=d["name"],total=d["total"],active=d["active"],attendance_percentage=d["attendance"]["attendance_percentage"],

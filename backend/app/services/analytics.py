@@ -87,7 +87,8 @@ def attendance_metrics(rows):
     recorded=[r for r in historical if r["id"] is not None]
     target=sum(r["target_seconds"] for r in applicable)
     return dict(**counts,applicable=denominator,resolved=len(resolved),
-                attendance_percentage=ratio(sum(r["attendance_status"]=="present" for r in resolved),len(resolved)),
+                attendance_percentage=ratio(sum(r["attendance_status"]=="present" for r in resolved),denominator) if len(resolved)==denominator else None,
+                resolved_attendance_percentage=ratio(sum(r["attendance_status"]=="present" for r in resolved),len(resolved)),
                 attendance_coverage=ratio(len(resolved),denominator), missing=missing,
                 productive_seconds=productive,break_seconds=sum(r["break_seconds"] for r in historical),
                 target_seconds=target, target_percentage=ratio(productive,target),
@@ -194,7 +195,7 @@ def collect(db, *, owner=None, department_id=None, intern_id=None, start=None, e
                       active=sum(p["active"] and p["internship_status"]=="ongoing" for p in ps),
                       **summaries(*dept_groups[d])) for d,ps in sorted(dept_profiles.items())]
     return dict(start=start,end=end,period=period,organization_date=today,timezone=work.get_settings().organization_timezone,
-                score_provider="demo" if demo else "real",
+                score_provider="demo" if demo else "real (when evaluated)",
                 profiles=profiles,organization=dict(total=len(profiles),active=sum(p["active"] and p["internship_status"]=="ongoing" for p in profiles),
                     inactive=sum(not p["active"] for p in profiles),completed=sum(p["internship_status"]=="completed" for p in profiles),
                     approaching_completion=sum(p["active"] and 0<=(p["end_date"]-today).days<=7 for p in profiles)),
