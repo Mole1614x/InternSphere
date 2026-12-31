@@ -38,6 +38,20 @@ def test_analytics_scope_and_reports(phase7):
     assert c.get("/api/v1/intern/analytics",headers=o,params={**params,"intern_user_id":ids[0]}).json()["summary"]["tasks"]["total"]==0
     assert c.get("/api/v1/admin/analytics",headers=a,params={**params,"department_id":deps[0]}).json()["summary"]["tasks"]["completed"]==1
     assert c.get("/api/v1/intern/analytics",headers=i,params={"start":str(today-timedelta(days=93)),"end":str(today)}).status_code==422
+    # Compact initial payload and category pagination must preserve exact totals and RBAC.
+    full=c.get("/api/v1/admin/analytics",headers=a,params={**params,"department_id":deps[0]}).json()
+    compact=c.get("/api/v1/admin/analytics",headers=a,params={**params,"department_id":deps[0],"record_page_size":1}).json()
+    assert compact["summary"]==full["summary"] and compact["trends"]==full["trends"]
+    for key,rows in full["records"].items():
+        assert compact["record_totals"][key]==len(rows)
+        assert compact["records"][key]==rows[:1]
+        page=c.get("/api/v1/admin/analytics",headers=a,params={**params,"department_id":deps[0],"record_page_size":1,"record_kind":key,"record_page":2}).json()
+        assert page["items"]==rows[1:2] and page["total"]==len(rows)
+    page_params={**params,"record_page_size":1,"record_kind":"attendance","record_page":1}
+    assert c.get("/api/v1/admin/analytics",headers=i,params=page_params).status_code==403
+    assert c.get("/api/v1/intern/analytics",headers=i,params={**page_params,"intern_user_id":ids[1]}).json()["items"][0]["intern_user_id"]==ids[0]
+    assert c.get("/api/v1/admin/analytics",headers=a,params={"record_kind":"attendance"}).status_code==422
+    assert c.get("/api/v1/admin/analytics",headers=a,params={"record_page_size":101}).status_code==422
     for fmt in ("csv","xlsx","pdf"):
         resp=c.get("/api/v1/intern/analytics/report",headers=i,params={**params,"kind":"tasks","format":fmt})
         assert resp.status_code==200,resp.text[:500];assert resp.headers["cache-control"]=="no-store"

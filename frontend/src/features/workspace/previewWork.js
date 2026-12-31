@@ -1,5 +1,6 @@
 // Fictional, memory-only demo records. Production requests never use this adapter.
-const dateKey=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
+const dayFormatter=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'});
+const dateKey=d=>dayFormatter.format(d);
 const now=()=>new Date(),today=()=>dateKey(now()),iso=t=>new Date(t).toISOString(),seconds=(a,b)=>Math.max(0,Math.floor((Date.parse(b)-Date.parse(a))/1000));
 const add=(d,n)=>iso(Date.parse(d+'T00:00:00Z')+n*86400000).slice(0,10);
 let policy={id:1,target_minutes:480,working_days:[0,1,2,3,4,5,6],timezone:'Asia/Kolkata',effective_date:'2000-01-01',reason:'Demo policy'};
@@ -19,16 +20,16 @@ function publicSession(s){
   const break_seconds=breaks.reduce((n,b)=>n+b.duration_seconds,0);
   return {...s,breaks,break_seconds,productive_seconds:Math.max(0,seconds(s.check_in,end)-break_seconds),requires_attention:!s.check_out&&Date.parse(s.cutoff_at)<=now().getTime()};
 }
-function row(user,day,detail=false){
+function row(user,day,detail=false,organizationDay=today()){
   const record=records.get(key(user.id,day)),p=user.intern_profile,inPeriod=day>=p.joining_date&&day<=p.end_date;
   const weekday=(new Date(day+'T00:00:00Z').getUTCDay()+6)%7,working=policy.working_days.includes(weekday);
   const sessions=(record?.sessions||[]).map(publicSession),last=sessions.at(-1);
   const raw_productive_seconds=sessions.reduce((n,s)=>n+s.productive_seconds,0),raw_break_seconds=sessions.reduce((n,s)=>n+s.break_seconds,0);
   const target_seconds=record?.target_seconds??(working?policy.target_minutes*60:0);
-  const attendance_status=record?.attendance_status||(!working?'non_working':day>today()?'future':'unmarked');
+  const attendance_status=record?.attendance_status||(!working?'non_working':day>organizationDay?'future':'unmarked');
   const productive_seconds=record?.corrected_productive_seconds??raw_productive_seconds,break_seconds=record?.corrected_break_seconds??raw_break_seconds;
   return {id:record?.id??null,version:record?.version||0,intern_user_id:user.id,intern_name:user.full_name,department_id:p.department.id,department_name:p.department.name,
-    attendance_date:day,attendance_status,working_day:target_seconds>0,eligible:inPeriod&&user.is_active&&day<=today(),final:day<today()&&!last?.requires_attention,
+    attendance_date:day,attendance_status,working_day:target_seconds>0,eligible:inPeriod&&user.is_active&&day<=organizationDay,final:day<organizationDay&&!last?.requires_attention,
     target_seconds,productive_seconds,break_seconds,raw_productive_seconds,raw_break_seconds,remaining_seconds:Math.max(0,target_seconds-productive_seconds),
     overtime_seconds:target_seconds?Math.max(0,productive_seconds-target_seconds):0,completion_percentage:target_seconds?productive_seconds*100/target_seconds:0,
     target_met:!!target_seconds&&productive_seconds>=target_seconds,status:last?.status||'not_checked_in',requires_attention:!!last?.requires_attention,
@@ -48,11 +49,16 @@ function summary(rows){
 }
 function getRows(users,start,end,detail=false){
   if(start>end||seconds(start+'T00:00:00Z',end+'T00:00:00Z')>30*86400)throw Error('Select up to 31 days.');
-  const rows=[];
+  const rows=[],organizationDay=today();
   for(let d=end;d>=start;d=add(d,-1))for(const user of users){
-    if(d>=user.intern_profile.joining_date&&d<=user.intern_profile.end_date)rows.push(row(user,d,detail));
+    if(d>=user.intern_profile.joining_date&&d<=user.intern_profile.end_date)rows.push(row(user,d,detail,organizationDay));
   }
   return rows;
+}
+// Aggregate the same authoritative fictional rows once, without list pagination.
+export function previewWorkRows(users,start,end){
+  initialize();
+  return getRows(users,start,end);
 }
 function page(rows,p){const page=Number(p.get('page')||1),page_size=Number(p.get('page_size')||20);return {items:rows.slice((page-1)*page_size,page*page_size),page,page_size,total:rows.length,summary:summary(rows),server_time:now().toISOString()};}
 function newRecord(id,day,status='present'){
