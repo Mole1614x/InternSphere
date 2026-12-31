@@ -1,3 +1,4 @@
+import useNotificationSnapshot from './useNotificationSnapshot.js';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import useWorkSnapshot from '../work/useWorkSnapshot.js';
 import {duration} from '../work/time.js';
@@ -88,6 +89,7 @@ export default function ActivityProvider({ role, scope, preview, data, children 
   const assessments = useAssessmentSnapshot(role, scope, preview);
   const projects = useProjectSnapshot(role, scope, preview);
   const work = useWorkSnapshot(role, scope, preview);
+  const notifications = useNotificationSnapshot(role,scope,preview);
   const remoteAdmin = useAdminSnapshot(role === 'admin' && !preview, scope);
   const previewSummary = useSyncExternalStore(subscribePreview,getPreviewSummary);
   const sample = role === "admin" && preview ? previewSummary : null;
@@ -269,7 +271,23 @@ export default function ActivityProvider({ role, scope, preview, data, children 
     ? normalizeActivity({scope,role,id:'work-current',source:'work',type:'progress',priority:3,tone:work.snapshot.status==='on_break'?'amber':'green',title:work.snapshot.status==='on_break'?'On break':'Working session active',compact:work.snapshot.status==='on_break'?'On break':'Working',route:'work-hours',startedAt:0},scope,role) : null;
   const ongoingAssessment=role==='intern'&&assessments.status==='ready'&&['in_progress','submitted','evaluation_pending'].includes(assessments.snapshot?.next?.status) ? normalizeActivity({scope,role,id:'assessment-current',source:'assessment',type:'progress',priority:3,tone:'green',title:assessments.snapshot.next.status==='in_progress'?'Assessment in progress':'Assessment evaluation pending',route:'assessments',startedAt:1},scope,role):null;
   const activities = orderActivities([baseActivity, ...(working?[working]:[]), ...events, ...(ongoingAssessment?[ongoingAssessment]:[]), ...(taskProgress?[taskProgress]:[]), ...(connectivity ? [connectivity] : [])]);
+  const notificationSeen=useRef(null);
+  useEffect(()=>{
+    if(!notifications.snapshot)return;
+    const items=notifications.snapshot.items||[];
+    if(notificationSeen.current===null){notificationSeen.current=new Set(items.map(n=>n.id));return;}
+    const unseen=items.filter(n=>!n.read_at&&!notificationSeen.current.has(n.id));
+    items.forEach(n=>notificationSeen.current.add(n.id));
+    // Existing domain events already receive island notices. Reuse their stable IDs.
+    const n=unseen.sort((a,b)=>a.priority-b.priority)[0];
+    if(n){
+      const parts=n.event_key.split(':');
+      const prefix={tasks:'task-event',assessments:'assessment-event',projects:'project-event',work:'work-event'}[parts[0]];
+      const id=prefix&&parts.length===2?prefix+':'+parts[1]:'notification:'+n.id;
+      publish({scope,role,id,source:'notifications',type:n.priority===1?'warning':'success',priority:n.priority,tone:n.priority===1?'amber':'green',title:n.title,route:n.route,expiresAt:Date.now()+9000,dismissible:true});
+    }
+  },[notifications.snapshot,publish,role,scope]);
   const value = { role, scope, preview, activities, primary: activities[0], secondary: activities[1] ?? null,
-    progress, admin, tasks, work, assessments, projects, publish, dismiss, cancel, invalidate: admin.invalidate };
+    progress, admin, tasks, work, assessments, projects, notifications, publish, dismiss, cancel, invalidate: admin.invalidate };
   return <ActivityContext.Provider value={value}>{children}</ActivityContext.Provider>;
 }

@@ -2,8 +2,8 @@
 // each backend operation still authorizes its own authenticated user.
 const TYPES = new Set(['overview', 'internship', 'notice', 'progress', 'connection', 'success', 'warning', 'error']);
 const TONES = new Set(['neutral', 'green', 'amber', 'red']);
-const ROUTES = new Set(['interns', 'departments', 'tasks', 'work-hours', 'attendance', 'assessments', 'projects', 'profile', 'settings', 'analytics']);
-const INTERN_ROUTES = new Set(['tasks', 'work-hours', 'attendance', 'assessments', 'projects', 'profile', 'settings']);
+const ROUTES = new Set(['interns', 'departments', 'tasks', 'work-hours', 'attendance', 'assessments', 'projects', 'profile', 'settings', 'analytics', 'notifications', 'performance']);
+const INTERN_ROUTES = new Set(['tasks', 'work-hours', 'attendance', 'assessments', 'projects', 'profile', 'settings', 'notifications', 'performance']);
 const validId = (value) => typeof value === 'string' && /^[\w:-]{1,100}$/.test(value);
 
 export function normalizeActivity(input, scope, role, now = Date.now()) {

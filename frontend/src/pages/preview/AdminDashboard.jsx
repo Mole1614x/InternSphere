@@ -46,9 +46,9 @@ export default function AdminDashboard() {
           <Link className="text-link" to={`${base}/departments`}>View departments <ArrowRight size={16} aria-hidden="true" /></Link>
         </GlassCard>
         <GlassCard className="next-panel" aria-labelledby="action-heading">
-          <div className="panel-heading"><ListTodo aria-hidden="true" /><div><h2 id="action-heading">Needs attention</h2><p>Work activity, assignments and assessments.</p></div></div>
+          <div className="panel-heading"><ListTodo aria-hidden="true" /><div><h2 id="action-heading">Needs attention</h2><p>Work activity, assignments and assessments. <Link className="text-link" to={base+"/analytics"}>View analytics</Link></p></div></div>
           <div className="action-list">
-          {work.snapshot&&<Link className="glass-card action-row" to={base+'/work-hours'}><div><strong>{work.snapshot.active} working · {work.snapshot.on_break} on break</strong><span>{work.snapshot.attention} sessions need review · {work.snapshot.targets_met} targets met</span></div><ArrowRight size={19}/></Link>}
+          {work.snapshot&&<Link className="glass-card action-row" to={base+'/work-hours'}><div><strong>{work.snapshot.active} working · {work.snapshot.on_break} on break</strong><span>{work.snapshot.attention} sessions need review · {work.snapshot.targets_met} targets met · {work.snapshot.attendance?.unmarked??0} unmarked</span></div><ArrowRight size={19}/></Link>}
           {work.status==='stale'&&<p className="workspace-status">Work updates unavailable. <button className="text-link" onClick={work.refresh}>Retry</button></p>}
           {taskSummary&&<div><div className="progress-label"><span>Task completion</span><strong>{taskSummary.completed}/{taskSummary.total-taskSummary.cancelled}</strong></div><ProgressBar value={taskSummary.completion_percentage} label="Organization task completion"/><p className="workspace-status">{taskSummary.total} assigned · {taskSummary.pending} pending · {taskSummary.cancelled} cancelled</p></div>}
           {tasks.status==='stale'&&<p className="workspace-status">Task data unavailable. <button className="text-link" onClick={tasks.refresh}>Retry</button></p>}

@@ -72,7 +72,7 @@ export default function InternDashboard() {
         <GlassCard className="next-panel" aria-labelledby="next-heading">
           <div className="panel-heading">
             <CalendarDays aria-hidden="true" />
-            <div><h2 id="next-heading">Next up</h2><p>Your next mandatory assessment.</p></div>
+            <div><h2 id="next-heading">Next up</h2><p>Your next mandatory assessment. <Link className="text-link" to={base+"/performance"}>My performance</Link></p></div>
           </div>
           <GlassCard as="div" className="next-detail">
             {next ? <><h3>{next.title}</h3>

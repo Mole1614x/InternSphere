@@ -25,7 +25,7 @@ function row(user,day,detail=false){
   const sessions=(record?.sessions||[]).map(publicSession),last=sessions.at(-1);
   const raw_productive_seconds=sessions.reduce((n,s)=>n+s.productive_seconds,0),raw_break_seconds=sessions.reduce((n,s)=>n+s.break_seconds,0);
   const target_seconds=record?.target_seconds??(working?policy.target_minutes*60:0);
-  const attendance_status=record?.attendance_status||(!working?'non_working':day>today()?'future':day<today()&&user.is_active?'absent':'unmarked');
+  const attendance_status=record?.attendance_status||(!working?'non_working':day>today()?'future':'unmarked');
   const productive_seconds=record?.corrected_productive_seconds??raw_productive_seconds,break_seconds=record?.corrected_break_seconds??raw_break_seconds;
   return {id:record?.id??null,version:record?.version||0,intern_user_id:user.id,intern_name:user.full_name,department_id:p.department.id,department_name:p.department.name,
     attendance_date:day,attendance_status,working_day:target_seconds>0,eligible:inPeriod&&user.is_active&&day<=today(),final:day<today()&&!last?.requires_attention,

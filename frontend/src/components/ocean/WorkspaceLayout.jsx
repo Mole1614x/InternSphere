@@ -4,12 +4,13 @@ import { ArrowLeftRight, Menu, X, LogOut } from 'lucide-react';
 import { useAuth } from '../../features/auth/AuthProvider.jsx';
 import DynamicIsland from './DynamicIsland.jsx';
 import { nextDisplay } from '../../pages/management/Assessments.jsx';
-import ActivityProvider from '../../features/island/ActivityProvider.jsx';
+import ActivityProvider, {useIslandActivities} from '../../features/island/ActivityProvider.jsx';
 import { internNav, adminNav } from '../../features/workspace/navigation.js';
 import { internPreview, adminPreview } from '../../features/workspace/previewData.js';
 
 function Sidebar({ role, base, onNavigate, preview }) {
   const { logout } = useAuth();
+  const {notifications}=useIslandActivities();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function signOut() {
@@ -62,7 +63,7 @@ function Sidebar({ role, base, onNavigate, preview }) {
         {navigation.map(({ title, path, icon: Icon }) =>
           <NavLink key={title} end={!path} to={path ? `${base}/${path}` : base}
             onClick={onNavigate} className={({ isActive }) => `workspace-nav-link ${isActive ? 'nav-active' : ''}${path === 'settings' ? ' nav-settings' : ''}`}>
-            <Icon size={22} strokeWidth={1.8} aria-hidden="true" /><span>{title}</span>
+            <Icon size={22} strokeWidth={1.8} aria-hidden="true" /><span>{title}</span>{path==='notifications'&&notifications.snapshot?.unread_count>0&&<span className="notification-count" aria-label={notifications.snapshot.unread_count+' unread'}>{Math.min(99,notifications.snapshot.unread_count)}</span>}
           </NavLink>
         )}
       </nav>

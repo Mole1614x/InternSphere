@@ -5,6 +5,7 @@ import GlassCard from '../../components/ocean/GlassCard.jsx';
 import ProgressBar from '../../components/ocean/ProgressBar.jsx';
 import { useIslandActivities } from '../../features/island/ActivityProvider.jsx';
 import { FeedState, Heading, Notice, Pagination, query, useManagementFeed } from './shared.jsx';
+import BulkTasks from './BulkTasks.jsx';
 import { useTaskActions } from './taskActions.jsx';
 
 const statuses=['not_started','in_progress','blocked','completed','cancelled'];
@@ -134,6 +135,7 @@ export default function Tasks(){
     {tasks.status==='stale'&&<p className="management-note" role="status">Task totals may be out of date. <button className="text-link" onClick={reload}>Retry</button></p>}
     <Overview summary={tasks.snapshot?.summary} admin={admin}/>
     {admin&&form&&<AssignmentForm key={form.id||'new'} task={form.id?form:null} day={tasks.snapshot?.organization_date||todayLocal()} busy={actions.busy} revision={revision} close={()=>setForm(null)} save={payload=>actions.perform(form.id?path+'/'+form.id:path,form.id?'PATCH':'POST',payload,form.id?'Assignment updated':'Task assigned',()=>{setForm(null);})}/>}
+    {admin&&<BulkTasks day={tasks.snapshot?.organization_date||todayLocal()} revision={revision} reload={reload}/>}
     {!admin&&<div className="task-tabs" role="group" aria-label="Task view">{[['Today','today','',''],['Upcoming','upcoming','',''],['Completed','all','completed',''],['Blocked','all','blocked',''],['Overdue','all','','true'],['All','all','','']].map(([name,view,status,overdue])=><button className="outline-button" aria-pressed={filters.view===view&&(filters.status||'')===status&&(filters.overdue||'')===overdue} key={name} onClick={()=>tab(view,status,overdue)}>{name}</button>)}</div>}
     <div className="management-filters task-filters">
       <label>Search tasks<input type="search" placeholder="Task title" value={filters.q||''} onChange={e=>set('q',e.target.value)}/></label>
