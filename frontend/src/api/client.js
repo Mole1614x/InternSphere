@@ -11,6 +11,7 @@ export async function requestJson(path, {
   fetcher = globalThis.fetch,
   signal,
   acceptedStatuses = [],
+  timeoutMs,
   ...options
 } = {}) {
   // Only same-origin API routes. Never accept arbitrary external URLs here.
@@ -27,10 +28,22 @@ export async function requestJson(path, {
   if (!['GET', 'HEAD', 'OPTIONS'].includes((options.method || 'GET').toUpperCase())) headers.set('X-InternSphere-Request', '1');
   if (!headers.has('Accept')) headers.set('Accept', 'application/json');
 
+  // Portable cancellation: do not require AbortSignal.any/timeout support.
+  const readOnly = ['GET', 'HEAD', 'OPTIONS'].includes((options.method || 'GET').toUpperCase());
+  const controller = new AbortController();
+  let timedOut = false;
+  const abort = () => controller.abort(signal.reason);
+  if (signal?.aborted) abort();
+  else signal?.addEventListener('abort', abort, { once: true });
+  const deadline = timeoutMs ?? (readOnly ? 30000 : 0);
+  const timer = deadline > 0 ? setTimeout(() => {
+    timedOut = true; controller.abort();
+  }, deadline) : null;
+  try {
   const response = await fetcher(path, {
     ...options,
     headers,
-    signal,
+    signal: controller.signal,
     credentials: 'same-origin',
     cache: 'no-store',
     redirect: 'error',
@@ -57,6 +70,15 @@ export async function requestJson(path, {
   try {
     return { data: await response.json(), status: response.status };
   } catch {
+    if (controller.signal.aborted) throw controller.signal.reason;
     throw new ApiError('Invalid server response.', response.status);
+  }
+  } catch (error) {
+    if (timedOut) throw new ApiError(readOnly ? 'Request timed out. Please try again.' : 'Request timed out. Check whether the action completed before retrying.', 408);
+    if (controller.signal.aborted) throw controller.signal.reason;
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
   }
 }

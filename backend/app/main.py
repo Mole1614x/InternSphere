@@ -38,14 +38,6 @@ async def unavailable(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=503, content={"detail": "Service unavailable."})
 
 
-@app.middleware("http")
-async def disable_api_caching(request: Request, call_next):
-    response = await call_next(request)
-    if request.url.path.startswith("/api/v1/"):
-        response.headers["Cache-Control"] = "no-store"
-    return response
-
-
 app.include_router(health_router)
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(identity_router, prefix="/api/v1")
@@ -68,3 +60,6 @@ app.include_router(notifications_router, prefix="/api/v1")
 
 from app.api.v1.bulk_tasks import router as bulk_tasks_router
 app.include_router(bulk_tasks_router, prefix="/api/v1")
+
+from app.core.request_security import RequestSecurity
+app.add_middleware(RequestSecurity)

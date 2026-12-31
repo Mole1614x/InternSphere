@@ -8,8 +8,8 @@ export function validUser(user) {
 }
 const json = (payload) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
 export const authApi = {
-  me: () => requestJson('/api/v1/auth/me', { signal: AbortSignal.timeout(10000) }),
-  login: (email, password) => requestJson('/api/v1/auth/browser/login', { ...json({ email, password }), signal: AbortSignal.timeout(10000) }),
-  changePassword: (current_password, new_password) => requestJson('/api/v1/auth/browser/change-password', { ...json({ current_password, new_password }), signal: AbortSignal.timeout(10000) }),
-  logout: () => requestJson('/api/v1/auth/logout', { method: 'POST', signal: AbortSignal.timeout(10000) }),
+  me: () => requestJson('/api/v1/auth/me', { timeoutMs: 30000 }),
+  login: (email, password) => requestJson('/api/v1/auth/browser/login', { ...json({ email, password }), timeoutMs: 30000 }),
+  changePassword: (current_password, new_password) => requestJson('/api/v1/auth/browser/change-password', { ...json({ current_password, new_password }), timeoutMs: 30000 }),
+  logout: () => requestJson('/api/v1/auth/logout', { method: 'POST', timeoutMs: 30000 }),
 };

@@ -1,9 +1,10 @@
+import {lazy, Suspense} from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
-import ConnectionPage from './pages/ConnectionPage.jsx';
-import WorkspaceLayout from './components/ocean/WorkspaceLayout.jsx';
-import InternDashboard from './pages/preview/InternDashboard.jsx';
-import AdminDashboard from './pages/preview/AdminDashboard.jsx';
-import WorkspaceSection from './pages/preview/WorkspaceSection.jsx';
+const ConnectionPage = lazy(() => import('./pages/ConnectionPage.jsx'));
+const WorkspaceLayout = lazy(() => import('./components/ocean/WorkspaceLayout.jsx'));
+const InternDashboard = lazy(() => import('./pages/preview/InternDashboard.jsx'));
+const AdminDashboard = lazy(() => import('./pages/preview/AdminDashboard.jsx'));
+const WorkspaceSection = lazy(() => import('./pages/preview/WorkspaceSection.jsx'));
 import AuthProvider, { useAuth } from './features/auth/AuthProvider.jsx';
 import { LoginPage, ChangePasswordPage, SessionStatus } from './pages/auth/AuthPages.jsx';
 import { roleHome } from './api/auth.js';
@@ -18,7 +19,7 @@ function RequireRole({ role, children }) {
 const previewsEnabled = import.meta.env.DEV || import.meta.env.MODE === 'design-preview';
 
 export default function App() {
-  return <AuthProvider><Routes>
+  return <AuthProvider><Suspense fallback={<main className="ocean-shell auth-shell"><p role="status">Loading workspace…</p></main>}><Routes>
     <Route path="/" element={<Navigate replace to="/login" />} />
     <Route path="/login" element={<LoginPage />} />
     <Route path="/change-password" element={<ChangePasswordPage />} />
@@ -35,5 +36,5 @@ export default function App() {
       <h1 className="text-3xl font-semibold">Page not found</h1>
       <Link className="mt-5 inline-block text-teal-800 underline" to="/">Return home</Link>
     </main>} />
-  </Routes></AuthProvider>;
+  </Routes></Suspense></AuthProvider>;
 }

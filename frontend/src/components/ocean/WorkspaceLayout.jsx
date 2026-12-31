@@ -1,9 +1,10 @@
+import {Suspense} from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ArrowLeftRight, Menu, X, LogOut } from 'lucide-react';
 import { useAuth } from '../../features/auth/AuthProvider.jsx';
 import DynamicIsland from './DynamicIsland.jsx';
-import { nextDisplay } from '../../pages/management/Assessments.jsx';
+import { nextDisplay } from '../../features/assessments/display.js';
 import ActivityProvider, {useIslandActivities} from '../../features/island/ActivityProvider.jsx';
 import { internNav, adminNav } from '../../features/workspace/navigation.js';
 import { internPreview, adminPreview } from '../../features/workspace/previewData.js';
@@ -131,7 +132,7 @@ function WorkspaceShell({ role, preview, data, base, user }) {
         </aside>
         <main id="workspace-main" className="workspace-main" tabIndex={-1}>
           <div className="workspace-content" key={location.pathname}>
-            <Outlet context={{ role, data, base, preview, theme, changeTheme }} />
+            <Suspense fallback={<section className="secondary-page"><p role="status">Loading section…</p></section>}><Outlet context={{ role, data, base, preview, theme, changeTheme }} /></Suspense>
           </div>
         </main>
       </div>

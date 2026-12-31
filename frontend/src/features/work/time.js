@@ -30,3 +30,6 @@ export function validWorkSnapshot(s, role) {
   return role==='admin'?['eligible','active','on_break','not_checked_in','checked_out','attention','targets_met','productive_seconds'].every(k=>count(s[k])) && (s.monitored==null||(count(s.monitored)&&s.eligible<=s.monitored&&s.monitored===s.active+s.on_break+s.not_checked_in+s.checked_out+s.attention))
     : ['productive_seconds','break_seconds','target_seconds','remaining_seconds'].every(k=>count(s[k]))&&['not_checked_in','active','on_break','checked_out'].includes(s.status)&&Array.isArray(s.sessions)&&typeof s.can_check_in==='boolean';
 }
+
+export const dateAdd=(date,days)=>new Date(Date.parse(date+'T00:00:00Z')+days*86400000).toISOString().slice(0,10);
+export const todayISO=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());

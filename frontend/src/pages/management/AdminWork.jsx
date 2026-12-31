@@ -5,7 +5,8 @@ import {useIslandActivities} from '../../features/island/ActivityProvider.jsx';
 import {RedNumber} from '../../components/ocean/WorkTimer.jsx';
 import {duration,hours,stateLabel,attendanceLabel} from '../../features/work/time.js';
 import {Heading,FeedState,Pagination,Notice,query,mutation,useManagementFeed,useManagementRequest,errorMessage} from './shared.jsx';
-import {SessionList,stamp,todayISO} from './WorkHours.jsx';
+import {SessionList,stamp} from './WorkHours.jsx';
+import {todayISO} from '../../features/work/time.js';
 import {AttendanceTotals,monthShift,monthEnd} from './Attendance.jsx';
 
 const states=['not_checked_in','active','on_break','checked_out'];

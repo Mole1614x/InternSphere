@@ -1,8 +1,24 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { Navigate } from 'react-router-dom';
 import { roleHome } from '../../api/auth.js';
 import { useAuth } from '../../features/auth/AuthProvider.jsx';
 import GlassCard from '../../components/ocean/GlassCard.jsx';
+
+function PasswordField({ label, ...props }) {
+  const id = useId();
+  const [visible, setVisible] = useState(false);
+  return <div className="auth-field">
+    <label htmlFor={id}>{label}</label>
+    <div className="auth-password-input">
+      <input id={id} type={visible ? 'text' : 'password'} {...props} />
+      <button type="button" aria-label={'Show ' + label.toLowerCase()}
+        aria-pressed={visible} onClick={() => setVisible(v => !v)}>
+        {visible ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+      </button>
+    </div>
+  </div>;
+}
 
 export function AuthShell({ children }) {
   return <main className="ocean-shell auth-shell">
@@ -43,7 +59,7 @@ export function LoginPage() {
     <h1>Welcome back</h1><p>Sign in to your internship workspace.</p>
     <form className="auth-form" onSubmit={submit}>
       <label className="auth-field">Email address<input name="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-      <label className="auth-field">Password<input name="password" type="password" autoComplete="current-password" required maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+      <PasswordField label="Password" name="password" autoComplete="current-password" required maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} />
       {error && <p className="auth-error" role="alert">{error}</p>}
       <button type="submit" className="ocean-button auth-submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
     </form>
@@ -83,9 +99,9 @@ export function ChangePasswordPage() {
     <h1>Change your password</h1>
     <p>{user.must_change_password ? 'Set a new password before opening your workspace.' : 'Choose a new password for your account.'}</p>
     <form className="auth-form" onSubmit={submit}>
-      <label className="auth-field">Current password<input type="password" autoComplete="current-password" required maxLength={128} value={current} onChange={(e) => setCurrent(e.target.value)} /></label>
-      <label className="auth-field">New password<input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={next} onChange={(e) => setNext(e.target.value)} /></label>
-      <label className="auth-field">Confirm new password<input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
+      <PasswordField label="Current password" autoComplete="current-password" required maxLength={128} value={current} onChange={(e) => setCurrent(e.target.value)} />
+      <PasswordField label="New password" autoComplete="new-password" required minLength={12} maxLength={128} value={next} onChange={(e) => setNext(e.target.value)} />
+      <PasswordField label="Confirm new password" autoComplete="new-password" required minLength={12} maxLength={128} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
       <p className="auth-note">Use at least 12 characters.</p>
       {error && <p role="alert" className="auth-error">{error}</p>}
       <button className="ocean-button auth-submit" disabled={busy}>{busy ? 'Please wait…' : 'Update password'}</button>

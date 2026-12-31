@@ -7,7 +7,7 @@ import { activityKey } from '../../features/island/presentation.js';
 import { percentage } from '../../features/workspace/progress.js';
 import ProgressBar from './ProgressBar.jsx';
 import WorkTimer, {WorkCompactTime} from './WorkTimer.jsx';
-import { nextDisplay } from '../../pages/management/Assessments.jsx';
+import { nextDisplay } from '../../features/assessments/display.js';
 import LiveClock from './LiveClock.jsx';
 
 const icons = { overview: UsersRound, internship: CalendarDays, notice: AlertTriangle,
