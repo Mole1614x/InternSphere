@@ -1,3 +1,5 @@
+import Analytics from '../management/Analytics.jsx';
+import Notifications from '../management/Notifications.jsx';
 import WorkHours from '../management/WorkHours.jsx';
 import Attendance from '../management/Attendance.jsx';
 import AdminWork from '../management/AdminWork.jsx';
@@ -22,6 +24,8 @@ export default function WorkspaceSection() {
   const config = (role === 'intern' ? internNav : adminNav).find((item) => item.path === section);
   if (!config) return <GlassCard className="secondary-panel"><h1>Page not found</h1><Link className="text-link" to={base}>Back to dashboard</Link></GlassCard>;
 
+  if (section === 'analytics' || section === 'performance') return <Analytics/>;
+  if (section === 'notifications') return <Notifications/>;
   if (section === 'work-hours') return role==='admin'?<AdminWork/>:<WorkHours/>;
   if (section === 'attendance') return role==='admin'?<AdminWork attendance/>:<Attendance/>;
   if (section === 'tasks') return <Tasks />;

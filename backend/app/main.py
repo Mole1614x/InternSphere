@@ -59,3 +59,12 @@ from app.api.v1.projects import router as project_router
 app.include_router(project_router, prefix="/api/v1")
 from app.core.upload_limit import ProjectUploadLimit
 app.add_middleware(ProjectUploadLimit)
+
+from app.api.v1.analytics import router as analytics_router
+app.include_router(analytics_router, prefix="/api/v1")
+
+from app.api.v1.notifications import router as notifications_router
+app.include_router(notifications_router, prefix="/api/v1")
+
+from app.api.v1.bulk_tasks import router as bulk_tasks_router
+app.include_router(bulk_tasks_router, prefix="/api/v1")

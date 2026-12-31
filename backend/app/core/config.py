@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     meriton_mode: Literal["disabled", "demo", "real"] = "disabled"
     meriton_demo_enabled: bool = False
 
+    notification_reminder_days: int = Field(default=3, ge=0, le=14)
+
     project_storage: Literal["disabled", "local", "supabase"] = "disabled"
     project_local_root: Path | None = None
     project_supabase_url: str | None = None

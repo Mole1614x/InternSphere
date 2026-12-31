@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, ListTodo, Clock3, Layers3, FolderClosed, UserRound,
-  Settings, UsersRound, Building2, CalendarCheck, ChartNoAxesCombined,
+  Settings, UsersRound, Building2, CalendarCheck, ChartNoAxesCombined, Bell,
 } from 'lucide-react';
 
 export const internNav = [
@@ -10,6 +10,8 @@ export const internNav = [
   { title: 'Attendance', path: 'attendance', icon: CalendarCheck },
   { title: 'Assessments', path: 'assessments', icon: Layers3 },
   { title: 'Projects', path: 'projects', icon: FolderClosed },
+  { title: 'My Performance', path: 'performance', icon: ChartNoAxesCombined },
+  { title: 'Notifications', path: 'notifications', icon: Bell },
   { title: 'Profile', path: 'profile', icon: UserRound },
   { title: 'Settings', path: 'settings', icon: Settings },
 ];
@@ -24,6 +26,7 @@ export const adminNav = [
   { title: 'Assessments', path: 'assessments', icon: Layers3 },
   { title: 'Projects', path: 'projects', icon: FolderClosed },
   { title: 'Analytics', path: 'analytics', icon: ChartNoAxesCombined },
+  { title: 'Notifications', path: 'notifications', icon: Bell },
   { title: 'Settings', path: 'settings', icon: Settings },
 ];
 

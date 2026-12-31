@@ -104,8 +104,8 @@ def daily(record, profile, day, policy, now, active=True, detail=False):
     today = day_of(now)
     is_working = working_day(policy, day)
     status = record.status if record else (
-        "non_working" if not is_working else "future" if day > today else
-        "absent" if day < today and active else "unmarked"
+        "future" if day > today else "non_working" if not is_working else
+        "unmarked"
     )
     target = record.target_seconds if record else policy.target_minutes * 60 if is_working else 0
     productive, breaks = totals(record, now)

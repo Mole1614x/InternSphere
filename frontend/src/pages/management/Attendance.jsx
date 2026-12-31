@@ -12,7 +12,7 @@ export function monthShift(date,amount){
 }
 export function monthEnd(date){const d=new Date(monthShift(date,1)+'T00:00:00Z');d.setUTCDate(0);return d.toISOString().slice(0,10);}
 export function AttendanceTotals({summary}){
-  return summary&&<div className="work-summary"><div><small>Attendance</small><strong><RedNumber value={summary.attendance_percentage==null?'—':summary.attendance_percentage+'%'}/></strong></div><div><small>Present</small><strong>{summary.present}</strong></div><div><small>Absent</small><strong>{summary.absent}</strong></div><div><small>On leave</small><strong>{summary.on_leave}</strong></div></div>;
+  return summary&&<div className="work-summary"><div><small>Resolved attendance</small><strong><RedNumber value={summary.attendance_percentage==null?'—':summary.attendance_percentage+'%'}/></strong></div><div><small>Present</small><strong>{summary.present}</strong></div><div><small>Absent</small><strong>{summary.absent}</strong></div><div><small>On leave</small><strong>{summary.on_leave}</strong></div></div>;
 }
 export default function Attendance(){
   const {base}=useOutletContext(),{work}=useIslandActivities();
@@ -21,7 +21,8 @@ export default function Attendance(){
   const rows=feed.data?.items||[],byDate=new Map(rows.map(row=>[row.attendance_date,row]));
   const offset=(new Date(month+'T00:00:00Z').getUTCDay()+6)%7;
   const days=Number(monthEnd(month).slice(-2)),title=new Intl.DateTimeFormat('en-GB',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'T00:00:00Z'));
-  const detail=byDate.get(selected);
+  const daily=useManagementFeed(selected?'/api/v1/intern/analytics/attendance/'+selected:null,work.revision+retry);
+  const detail=daily.data||byDate.get(selected);
   return <section className="management-page">
     <Heading base={base} title="Attendance" subtitle="Your date-wise attendance and monthly performance." action={<Link className="outline-button" to={base+'/work-hours'}>Work history</Link>}/>
     <GlassCard className="management-form">
@@ -37,8 +38,8 @@ export default function Attendance(){
       </div>
       <div className="work-calendar-legend">{['present','absent','on_leave','non_working','unmarked','future'].map(s=><span key={s} className={'attendance-'+s}>{attendanceLabel(s)}</span>)}</div>
       <FeedState feed={feed} retry={()=>setRetry(r=>r+1)} empty="No internship attendance dates in this month."/>
-      {detail&&<div className="work-calendar-detail"><h3>{detail.attendance_date} · {attendanceLabel(detail.attendance_status)}</h3><p>{duration(detail.productive_seconds)} productive · {duration(detail.break_seconds)} break</p><p>Target {duration(detail.target_seconds)} · {detail.final?'Past day':'Not final'}</p>{detail.correction_reason&&<p>Administrative correction: {detail.correction_reason}</p>}</div>}
-      <p className="management-note">Attendance percentage = present ÷ (present + absent). Approved leave, non-working and unfinished dates are excluded.</p>
+      {detail&&<div className="work-calendar-detail"><h3>{detail.attendance_date} · {attendanceLabel(detail.attendance_status)}</h3><p>{duration(detail.productive_seconds)} productive · {duration(detail.break_seconds)} break</p><p>Target {duration(detail.target_seconds)} · {detail.final?'Past day':'Not final'}</p>{detail.correction_reason&&<p>Administrative correction: {detail.correction_reason}</p>}{detail.sessions?.map(s=><p key={s.id}>{new Date(s.check_in).toLocaleString()} → {s.check_out?new Date(s.check_out).toLocaleString():'Ongoing'} · {duration(s.productive_seconds)} productive</p>)}</div>}
+      <p className="management-note">Attendance percentage = present ÷ (present + absent). Leave, non-working, unresolved and future dates are excluded; missing records are not absences.</p>
     </GlassCard>
   </section>;
 }

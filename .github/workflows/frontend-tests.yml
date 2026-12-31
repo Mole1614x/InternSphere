@@ -74,8 +74,9 @@ jobs:
           npm run test:e2e -- e2e/work-live.spec.js
           npm run test:e2e -- e2e/assessment-live.spec.js
           npm run test:e2e -- e2e/project-live.spec.js
+          npm run test:e2e -- e2e/phase7-live.spec.js
           npm run build -- --mode design-preview
-          npm run test:e2e -- e2e/workspaces.spec.js e2e/tasks-preview.spec.js e2e/work-preview.spec.js e2e/assessment-preview.spec.js e2e/project-preview.spec.js
+          npm run test:e2e -- e2e/workspaces.spec.js e2e/tasks-preview.spec.js e2e/work-preview.spec.js e2e/assessment-preview.spec.js e2e/project-preview.spec.js e2e/phase7-preview.spec.js
           node node_modules/vite/bin/vite.js preview --port 4173 &
           ui_pid=$!
           trap 'kill "$api_pid" "$ui_pid" 2>/dev/null || true' EXIT
