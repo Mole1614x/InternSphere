@@ -20,6 +20,7 @@ work independently of production infrastructure. Never reset or reseed productio
 - Storage bucket listing empty; project-file and object counts zero at the
   time of the read-only audit. No private ClamAV service in Render workspace.
   Render backend is Free; no storage/scanner/demo-provider variables were present.
+- Production browser smoke reached Render Application loading, timed out the initial session check, then recovered to the login form and same-origin /ready returned database connected after retry. This is cold-start evidence, not authenticated analytics timing.
 - Private design preview was published using fictional, ephemeral data. A
   browser reached its owner sign-in wall; hosted authenticated QA needs authorized
   access. The real backend and disposable database were tested by CI.
@@ -170,3 +171,5 @@ or a separately authorized limitation is explicitly accepted, controlled hosted
 assessment and end-to-end workflows are tested, unresolved CVEs are remediated
 or approved with risk review, and owner authorizes the stable tag. A code-level
 release candidate is not proof of stable production readiness.
+
+The release candidate now includes a single bounded initial-session wake retry with visible feedback, rather than an automatic mutation retry or keepalive. The existing design is unchanged. Confirm its behavior after the latest production deploy.

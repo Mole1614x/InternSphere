@@ -138,3 +138,17 @@ test('admin snapshot is shared across routes and reconciles after API failure', 
   await expect(page.getByRole('button', { name: '6 active accounts', exact: true })).toBeVisible();
   await expect(page.locator('main .management-tile')).toContainText('6Active accounts');
 });
+
+
+test('cold start wake page recovers automatically to login without unsafe retry', async ({ page }) => {
+  let reads = 0;
+  await page.route('**/api/v1/auth/me', async route => {
+    reads++;
+    if (reads === 1) return route.fulfill({ status: 200, contentType: 'text/html', body: '<p>Application loading</p>' });
+    return route.fulfill({ status: 401, json: { detail: 'Not authenticated' } });
+  });
+  await page.goto('/login');
+  await expect(page.getByText('Starting your workspace…')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible({ timeout: 10000 });
+  expect(reads).toBe(2);
+});

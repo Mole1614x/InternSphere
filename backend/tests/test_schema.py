@@ -162,7 +162,8 @@ class PostgreSQLSchemaTests(unittest.TestCase):
                     WHERE s.relkind='S' AND d.classid='pg_class'::regclass
                       AND d.refclassid='pg_class'::regclass AND d.deptype IN ('a','i')
                       AND n.nspname='public' AND t.relname=ANY(:tables)
-                      AND has_sequence_privilege(:role,s.oid,'USAGE,SELECT,UPDATE')
+                      AND CASE WHEN s.relkind='S' THEN
+                         has_sequence_privilege(:role,s.oid,'USAGE,SELECT,UPDATE') ELSE FALSE END
                 )
             """), {"role": role, "tables": tables}).scalar_one()
             self.assertFalse(leaked)

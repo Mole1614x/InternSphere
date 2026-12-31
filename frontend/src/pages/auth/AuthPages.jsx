@@ -31,9 +31,9 @@ export function AuthShell({ children }) {
 }
 
 export function SessionStatus() {
-  const { status, refresh } = useAuth();
-  return <AuthShell>{status === 'loading' ? <p role="status">Checking your session…</p> :
-    <><h1>Unable to connect</h1><p>We couldn't verify your session. Check your connection and try again.</p><button className="ocean-button" onClick={() => refresh(true)}>Try again</button></>}</AuthShell>;
+  const { status, refresh, waking } = useAuth();
+  return <AuthShell>{status === 'loading' ? <div role="status"><p>{waking ? 'Starting your workspace…' : 'Checking your session…'}</p><p className="auth-note">The server may take a moment to wake after inactivity.</p></div> :
+    <><h1>Unable to connect</h1><p>We couldn't verify your session. The server may still be starting; check your connection and try again.</p><button className="ocean-button" onClick={() => refresh(true)}>Try again</button></>}</AuthShell>;
 }
 
 export function LoginPage() {
