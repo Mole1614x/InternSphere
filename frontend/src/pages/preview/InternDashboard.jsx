@@ -16,7 +16,7 @@ function greeting() {
 
 export default function InternDashboard() {
   const { data, base } = useOutletContext();
-  const {tasks,assessments}=useIslandActivities();
+  const {tasks,assessments,projects}=useIslandActivities();
   const actions=useTaskActions();
   const todayTasks=tasks.snapshot?.today_tasks||[];
   const next=assessments.snapshot?nextDisplay(assessments.snapshot.next):data.next;
@@ -79,6 +79,7 @@ export default function InternDashboard() {
             <p><CalendarDays aria-hidden="true" />{next.milestone}</p>
             <p><Clock3 aria-hidden="true" />{next.timing}</p></> : <p className="workspace-status">No outstanding assessment scheduled.</p>}
             {overdue>0&&<p className="assessment-overdue-text">{overdue} overdue assessment(s) · View calendar</p>}
+            {projects.snapshot?.next&&<Link className="project-dashboard-link text-link" to={base+'/projects?assignment='+projects.snapshot.next.id}>Project: {projects.snapshot.next.title} · {projects.snapshot.next.deadline}</Link>}
             {assessments.status==='stale'&&<p className="workspace-status">Assessment updates unavailable. <button className="text-link" onClick={assessments.refresh}>Retry</button></p>}
             <Link className="ocean-button" to={`${base}/assessments${next?.id?'?assessment='+next.id:''}`}>{next?.can_launch?(next.status==='in_progress'?'Continue assessment':'Start assessment'):next?.can_sync?'Check evaluation':'View details'} <ArrowRight aria-hidden="true" size={19} /></Link>
           </GlassCard>

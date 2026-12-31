@@ -33,6 +33,7 @@ jobs:
       POSTGRES_PASSWORD: intersphere-ci-test-only
       POSTGRES_DB: intersphere_ci
       RUN_DB_INTEGRATION: "1"
+      APP_ENV: test
     defaults:
       run:
         working-directory: backend
