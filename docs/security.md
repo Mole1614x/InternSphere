@@ -12,3 +12,20 @@
 - Report vulnerabilities privately to the repository maintainer, with minimal reproduction against isolated fixtures. Do not open a public issue containing credentials or real student information.
 
 **Release limitations:** actual Meriton API, production storage/scanner, provider backup and TLS configuration, centralized alerting, physical device and independent security verification are not certified by code-level tests.
+
+
+## Open advisory (reviewed 31 December 2026)
+
+`CVE-2026-137940` / [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9):
+**moderate** denial-of-service issue in Pillow ≤13.0.0, transitively installed
+by ReportLab. The advisory lists no patched release. The affected ImageMath
+integer division/modulo is not used by InternSphere: PDF exports build escaped
+text tables with ReportLab; project validation checks byte signatures and archive
+metadata without decoding uploaded imagery or applying ImageMath. This lowers
+app-specific exploitability but does not remove the vulnerable dependency.
+
+The release-candidate CI prints the complete audit and permits this **one
+explicit advisory only**, while keeping all other findings fatal. Stable release
+requires a patched version or an owner-approved documented risk decision.
+Reassess when the patch is released and remove the exception; do not add image
+processing while it is open. No claim of clean Python dependencies is made.

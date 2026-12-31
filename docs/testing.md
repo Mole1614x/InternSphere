@@ -10,9 +10,9 @@
 | Phase 8 | request limit, safe errors/logs, response headers, read timeout and caller cancellation, password visibility, reduced-motion and 360–1920 px viewport checks, CI dump/restore |
 | Dependency security | security-review workflow (npm audit and pip-audit) |
 
-Baseline before Phase 8: prior main/develop CI passed, 31 frontend unit tests.
+Baseline before Phase 8: prior main/develop CI passed, 115 backend, 31 frontend unit and 40 Chromium tests.
 The Phase 8 local frontend run passed 33; production entry bundle 473.56 →
-274.94 kB (gzip 136.78 → 88.02 kB). Local build succeeded in 376 ms.
+274.96 kB (gzip 136.78 → 88.05 kB). Local build succeeded in 311 ms.
 These are build measurements, not browser speed or production network SLAs.
 
 Prior Phase 7 isolated preview analytics correction: 1,178 synthetic rows,

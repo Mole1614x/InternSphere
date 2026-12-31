@@ -75,6 +75,7 @@ jobs:
           npm run test:e2e -- e2e/assessment-live.spec.js
           npm run test:e2e -- e2e/project-live.spec.js
           npm run test:e2e -- e2e/phase7-live.spec.js
+          python ../scripts/load_analytics_ci.py
           CI=true POSTGRES_CONTAINER="${{ job.services.postgres.id }}" bash ../scripts/verify_restore_ci.sh
           npm run build -- --mode design-preview
           npm run test:e2e -- e2e/workspaces.spec.js e2e/tasks-preview.spec.js e2e/work-preview.spec.js e2e/assessment-preview.spec.js e2e/project-preview.spec.js e2e/phase7-preview.spec.js e2e/phase8-preview.spec.js

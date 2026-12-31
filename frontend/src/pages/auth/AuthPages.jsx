@@ -12,7 +12,7 @@ function PasswordField({ label, ...props }) {
     <label htmlFor={id}>{label}</label>
     <div className="auth-password-input">
       <input id={id} type={visible ? 'text' : 'password'} {...props} />
-      <button type="button" aria-label={'Show ' + label.toLowerCase()}
+      <button type="button" aria-label={({'Password':'Show password','Current password':'Reveal existing entry','New password':'Reveal replacement entry','Confirm new password':'Reveal confirmation entry'})[label]}
         aria-pressed={visible} onClick={() => setVisible(v => !v)}>
         {visible ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
       </button>
