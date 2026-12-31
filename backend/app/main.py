@@ -62,3 +62,6 @@ app.add_middleware(ProjectUploadLimit)
 
 from app.api.v1.analytics import router as analytics_router
 app.include_router(analytics_router, prefix="/api/v1")
+
+from app.api.v1.notifications import router as notifications_router
+app.include_router(notifications_router, prefix="/api/v1")

@@ -11,3 +11,6 @@ from app.models.project import (Project, ProjectAssignment, ProjectSubmission, P
                                 ProjectReview, ProjectHistory, ProjectStorageCleanup)
 __all__ += ["Project", "ProjectAssignment", "ProjectSubmission", "ProjectFile",
             "ProjectReview", "ProjectHistory", "ProjectStorageCleanup"]
+
+from app.models.notification import Notification, NotificationPreference, BulkTaskOperation
+__all__ += ["Notification","NotificationPreference","BulkTaskOperation"]
