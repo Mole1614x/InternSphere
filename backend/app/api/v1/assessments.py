@@ -97,11 +97,14 @@ def organization_dashboard(admin:AdminUser,db:DBSession):
     counts={state:counts.get(state,0) for state in svc.STATES}
     applicable=sum(counts.values())-counts["bypassed"]
     mode=meriton.adapter().mode
+    excluded = db.scalar(select(func.count(func.distinct(Attempt.schedule_id))).join(Schedule, Schedule.id==Attempt.schedule_id)
+        .where(Attempt.schedule_id.in_(select(scope.c.id)),Schedule.status=="completed",Attempt.provider_mode=="demo",Attempt.status=="completed")) if mode!="demo" else 0
+    counts["completed"] -= excluded
     evaluated,avg,highest=db.execute(select(func.count(Result.percentage),func.avg(Result.percentage),func.max(Result.percentage))
         .join(Attempt).where(Attempt.schedule_id.in_(select(scope.c.id)),Result.provider_mode==mode)).one()
     failed=db.scalar(select(func.count(func.distinct(Attempt.schedule_id))).where(Attempt.schedule_id.in_(select(scope.c.id)),Attempt.sync_status=="failed"))
     return dict(organization_date=today,provider_mode=mode,events=event_snapshot(db),
-                summary=dict(**counts,total=sum(counts.values()),applicable=applicable,
+                summary=dict(**counts,demo_completions_excluded=excluded,total=sum(counts.values())+excluded,applicable=applicable,
                 completion_percentage=round(100*counts["completed"]/applicable,2) if applicable else None,
                 evaluated=evaluated,average_percentage=round(float(avg),2) if avg is not None else None,
                 highest_percentage=float(highest) if highest is not None else None,score_provider=mode,sync_failed=failed))
