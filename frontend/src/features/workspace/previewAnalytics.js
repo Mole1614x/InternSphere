@@ -1,3 +1,4 @@
+import {previewWorkRows} from './previewWork.js';
 // Explicit fictional design-preview adapter. Never used by authenticated production routes.
 const reply=data=>({data:structuredClone(data),status:200});
 const categories=['tasks','work','assessments','projects','internship'];
@@ -43,18 +44,25 @@ export async function previewAnalyticsRequest(path,options,request,interns,depar
   if(start>end||(Date.parse(end)-Date.parse(start))/86400000>=92)throw Error('Select up to 92 days.');
   const users=interns.filter(u=>(admin||u.id===1)&&(!q.get('department_id')||u.intern_profile.department.id===Number(q.get('department_id')))&&(!q.get('intern_user_id')||u.id===Number(q.get('intern_user_id')))&&(!q.get('duration_id')||Number(q.get('duration_id'))===Number(u.intern_profile.duration_id||u.intern_profile.duration?.id||3))&&(!q.get('internship_status')||q.get('internship_status')==='inactive'&&!u.is_active||u.intern_profile.internship_status===q.get('internship_status')));
   const userMap=new Map(users.map(u=>[u.id,u])),selected=x=>userMap.has(x.intern_user_id),dateIn=d=>d>=start&&d<=end,root='/api/v1/'+role;
-  const work=[];for(let a=start;a<=end;){const b=dateAdd(a,30)<end?dateAdd(a,30):end;work.push(...await all(request,admin?root+'/work/records':root+'/work/history',{start:a,end:b,...(admin&&q.get('department_id')?{department_id:q.get('department_id')}:{})}));a=dateAdd(b,1);}
+  const recordKind=q.get('record_kind'),pageSize=Number(q.get('record_page_size')||0),page=Number(q.get('record_page')||1);
+  const wants=k=>!recordKind||recordKind===k;
+  const work=[];if(wants('attendance'))for(let a=start;a<=end;){const b=dateAdd(a,30)<end?dateAdd(a,30):end;work.push(...previewWorkRows(users,a,b));a=dateAdd(b,1);}
   const attendance=work.filter(selected).filter(x=>!q.get('attendance_status')||x.attendance_status===q.get('attendance_status'));
-  const tasks=(await all(request,root+'/tasks',{view:'all'})).filter(x=>selected(x)&&dateIn(x.scheduled_date)&&x.status!=='cancelled'&&(!q.get('task_status')||x.status===q.get('task_status'))).map(x=>({...x,date:x.scheduled_date,deadline:x.due_date}));
-  const assessments=(await all(request,root+'/assessments')).filter(x=>selected(x)&&dateIn(x.scheduled_date)&&(!q.get('assessment_status')||x.status===q.get('assessment_status'))).map(x=>({...x,title:'Assessment '+x.sequence,date:x.scheduled_date,score:x.attempt?.result?.percentage??null,provider:x.attempt?.provider_mode??null}));
-  const rawProjects=await all(request,admin?root+'/projects/assignments':root+'/projects');
+  const tasks=(wants('tasks')?await all(request,root+'/tasks',{view:'all'}):[]).filter(x=>selected(x)&&dateIn(x.scheduled_date)&&x.status!=='cancelled'&&(!q.get('task_status')||x.status===q.get('task_status'))).map(x=>({...x,date:x.scheduled_date,deadline:x.due_date}));
+  const assessments=(wants('assessments')?await all(request,root+'/assessments'):[]).filter(x=>selected(x)&&dateIn(x.scheduled_date)&&(!q.get('assessment_status')||x.status===q.get('assessment_status'))).map(x=>({...x,title:'Assessment '+x.sequence,date:x.scheduled_date,score:x.attempt?.result?.percentage??null,provider:x.attempt?.provider_mode??null}));
+  const rawProjects=wants('projects')?await all(request,admin?root+'/projects/assignments':root+'/projects'):[];
   const projects=rawProjects.filter(x=>selected(x)&&!x.project.archived_at&&dateIn(x.deadline)&&(!q.get('project_status')||x.status===q.get('project_status'))).map(x=>({...x,title:x.project.title,date:x.deadline,department_id:x.project.department_id,submitted_versions:x.current?.submitted_at?x.current.number:0}));
-  const records={attendance,tasks,assessments,projects},sets=Object.values(records),summary=metrics(...sets);
+  const records={attendance,tasks,assessments,projects};
+  if(recordKind){const rows=records[recordKind];if(!rows||!pageSize||pageSize>100||page<1)throw Error('Invalid record page.');return reply({items:rows.slice((page-1)*pageSize,page*pageSize),total:rows.length,page,page_size:pageSize});}
+  const sets=Object.values(records),summary=metrics(...sets);
   const profiles=users.map(u=>({...u.intern_profile,id:u.id,name:u.full_name,department:u.intern_profile.department.name,department_id:u.intern_profile.department.id,active:u.is_active}));
   const departmentRows=departments.filter(d=>profiles.some(p=>p.department_id===d.id)).map(d=>({id:d.id,name:d.name,total:count(profiles,'department_id',d.id),...metrics(...sets.map(items=>items.filter(r=>userMap.get(r.intern_user_id)?.intern_profile.department.id===d.id)))}));
   const bucket=d=>period==='day'?d:period==='month'?d.slice(0,7)+'-01':dateAdd(d,-((new Date(d+'T00:00:00Z').getUTCDay()+6)%7));
-  const dates=[...new Set(sets.flatMap(items=>items.map(r=>bucket(r.attendance_date||r.date))))].sort(),trends=dates.map(date=>({date,...metrics(...sets.map(items=>items.filter(r=>bucket(r.attendance_date||r.date)===date)))}));
+  const groups=new Map();sets.forEach((rows,i)=>rows.forEach(r=>{const date=bucket(r.attendance_date||r.date);if(!groups.has(date))groups.set(date,[[],[],[],[]]);groups.get(date)[i].push(r);}));
+  const trends=[...groups.keys()].sort().map(date=>({date,...metrics(...groups.get(date))}));
   const organization={total:profiles.length,active:profiles.filter(p=>p.active&&p.internship_status==='ongoing').length,completed:count(profiles,'internship_status','completed'),approaching_completion:profiles.filter(p=>p.end_date>=day&&p.end_date<=dateAdd(day,7)).length};
   if(r.endsWith('/report')){const kind=q.get('kind'),rows=records[kind==='work'?'attendance':kind]||(kind==='department'?departmentRows:profiles),cols=Object.keys(rows[0]||{name:''}).filter(k=>typeof rows[0]?.[k]!=='object'),cell=v=>'"'+String(v??'').replaceAll('"','""')+'"';return {data:new Blob([[cols,...rows.map(x=>cols.map(k=>x[k]))].map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv'}),status:200};}
-  return reply({start,end,timezone:'Asia/Kolkata',period,score_provider:'demo',summary,records,profiles,departments:departmentRows,trends,organization});
+  const record_totals=Object.fromEntries(Object.entries(records).map(([key,rows])=>[key,rows.length]));
+  const initialRecords=pageSize?Object.fromEntries(Object.entries(records).map(([key,rows])=>[key,rows.slice(0,pageSize)])):records;
+  return reply({start,end,timezone:'Asia/Kolkata',period,score_provider:'demo',summary,records:initialRecords,record_totals,profiles,departments:departmentRows,trends,organization});
 }

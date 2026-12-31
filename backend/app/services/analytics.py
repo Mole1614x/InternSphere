@@ -130,7 +130,12 @@ def summaries(attendance,tasks,assessments,projects):
 
 def collect(db, *, owner=None, department_id=None, intern_id=None, start=None, end=None,
             period="week", internship_status=None, duration_id=None, task_status=None, assessment_status=None,
-            project_status=None, attendance_status=None, now=None):
+            project_status=None, attendance_status=None, now=None, record_page_size=None,
+            record_kind=None, record_page=1):
+    if record_kind and record_page_size is None:
+        raise HTTPException(422, "A record page size is required.")
+    def wants(kind):
+        return record_kind is None or record_kind==kind
     now=now or work.clock(); today=work.day_of(now)
     start,end=bounds(start,end,today)
     users=population(db,owner,department_id,intern_id,internship_status,today,duration_id)
@@ -139,11 +144,12 @@ def collect(db, *, owner=None, department_id=None, intern_id=None, start=None, e
                    department=u.intern_profile.department.name,active=u.is_active,
                    joining_date=u.intern_profile.joining_date,end_date=u.intern_profile.end_date,
                    **timeline.timeline(u.intern_profile.joining_date,u.intern_profile.end_date,today)) for u in users]
-    att=attendance_rows(db,users,start,end,now)
+    att=attendance_rows(db,users,start,end,now) if wants("attendance") else []
     if attendance_status: att=[r for r in att if r["attendance_status"]==attendance_status]
     tasks=[]
-    for t in bounded(db,select(TaskAssignment).where(TaskAssignment.intern_user_id.in_(uid),
-            TaskAssignment.scheduled_date.between(start,end),TaskAssignment.status!="cancelled")):
+    task_stmt=select(TaskAssignment).where(TaskAssignment.intern_user_id.in_(uid),
+            TaskAssignment.scheduled_date.between(start,end),TaskAssignment.status!="cancelled").order_by(TaskAssignment.id)
+    for t in bounded(db,task_stmt) if wants("tasks") else []:
         u=uid[t.intern_user_id]; p=u.intern_profile
         if not p.joining_date<=t.scheduled_date<=p.end_date: continue
         row=dict(id=t.id,intern_user_id=u.id,intern_name=u.full_name,department_id=p.department_id,
@@ -153,8 +159,8 @@ def collect(db, *, owner=None, department_id=None, intern_id=None, start=None, e
     assessments=[]; demo=meriton.adapter().mode=="demo"
     stmt=select(AssessmentSchedule).options(selectinload(AssessmentSchedule.attempts).joinedload(AssessmentAttempt.result)).where(
         AssessmentSchedule.intern_profile_id.in_(pid),AssessmentSchedule.scheduled_date.between(start,end),
-        AssessmentSchedule.status!="cancelled")
-    for a in bounded(db,stmt):
+        AssessmentSchedule.status!="cancelled").order_by(AssessmentSchedule.id)
+    for a in bounded(db,stmt) if wants("assessments") else []:
         u=pid[a.intern_profile_id]; p=u.intern_profile
         if not p.joining_date<=a.scheduled_date<=p.end_date: continue
         attempt=a.attempts[-1] if a.attempts else None
@@ -173,8 +179,8 @@ def collect(db, *, owner=None, department_id=None, intern_id=None, start=None, e
     projects=[]
     stmt=select(ProjectAssignment).join(ProjectAssignment.project).options(joinedload(ProjectAssignment.project),
         selectinload(ProjectAssignment.submissions)).where(ProjectAssignment.intern_profile_id.in_(pid),
-        ProjectAssignment.deadline.between(start,end),Project.archived_at.is_(None))
-    for a in bounded(db,stmt):
+        ProjectAssignment.deadline.between(start,end),Project.archived_at.is_(None)).order_by(ProjectAssignment.id)
+    for a in bounded(db,stmt) if wants("projects") else []:
         u=pid[a.intern_profile_id]; p=u.intern_profile
         if not p.joining_date<=a.deadline<=p.end_date: continue
         row=dict(id=a.id,title=a.project.title,intern_user_id=u.id,intern_name=u.full_name,department_id=p.department_id,
@@ -182,6 +188,14 @@ def collect(db, *, owner=None, department_id=None, intern_id=None, start=None, e
                  submitted_versions=sum(s.submitted_at is not None for s in a.submissions),
                  overdue=a.deadline<today and a.status!="approved")
         if not project_status or row["status"]==project_status: projects.append(row)
+    records=dict(attendance=att,tasks=tasks,assessments=assessments,projects=projects)
+    if record_kind:
+        rows=records[record_kind]
+        offset=(record_page-1)*record_page_size
+        return dict(items=rows[offset:offset+record_page_size],total=len(rows),page=record_page,page_size=record_page_size)
+    record_totals={key:len(rows) for key,rows in records.items()}
+    if record_page_size:
+        records={key:rows[:record_page_size] for key,rows in records.items()}
     def bucket(d):
         return d if period=="day" else d-timedelta(days=d.weekday()) if period=="week" else d.replace(day=1)
     groups=defaultdict(lambda:[[],[],[],[]])
@@ -202,4 +216,4 @@ def collect(db, *, owner=None, department_id=None, intern_id=None, start=None, e
                     inactive=sum(not p["active"] for p in profiles),completed=sum(p["internship_status"]=="completed" for p in profiles),
                     approaching_completion=sum(p["active"] and 0<=(p["end_date"]-today).days<=7 for p in profiles)),
                 summary=summaries(att,tasks,assessments,projects),departments=departments,trends=trends,
-                records=dict(attendance=att,tasks=tasks,assessments=assessments,projects=projects))
+                records=records,record_totals=record_totals)

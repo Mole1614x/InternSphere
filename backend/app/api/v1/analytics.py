@@ -22,14 +22,22 @@ Filter=Annotated[Filters,Depends()]
 Id=Annotated[int|None,Query(gt=0)]
 Report=Literal["attendance","work","tasks","assessments","projects","intern","department","completion"]
 Format=Literal["csv","xlsx","pdf"]
+RecordKind=Literal["attendance","tasks","assessments","projects"]
+PageSize=Annotated[int|None,Query(ge=1,le=100)]
+PageNumber=Annotated[int,Query(ge=1,le=30000)]
+
 
 @router.get("/intern/analytics")
-def intern_analytics(intern:InternUser,db:DBSession,filters:Filter):
-    return svc.collect(db,owner=intern.id,**filters.values)
+def intern_analytics(intern:InternUser,db:DBSession,filters:Filter,record_page_size:PageSize=None,
+                     record_kind:RecordKind|None=None,record_page:PageNumber=1):
+    return svc.collect(db,owner=intern.id,record_page_size=record_page_size,record_kind=record_kind,
+                       record_page=record_page,**filters.values)
 
 @router.get("/admin/analytics")
-def admin_analytics(admin:AdminUser,db:DBSession,filters:Filter,department_id:Id=None,intern_user_id:Id=None):
-    return svc.collect(db,department_id=department_id,intern_id=intern_user_id,**filters.values)
+def admin_analytics(admin:AdminUser,db:DBSession,filters:Filter,department_id:Id=None,intern_user_id:Id=None,
+                    record_page_size:PageSize=None,record_kind:RecordKind|None=None,record_page:PageNumber=1):
+    return svc.collect(db,department_id=department_id,intern_id=intern_user_id,record_page_size=record_page_size,
+                       record_kind=record_kind,record_page=record_page,**filters.values)
 
 @router.get("/intern/analytics/attendance/{day}")
 def attendance_detail(day:date,intern:InternUser,db:DBSession):
