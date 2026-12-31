@@ -43,3 +43,13 @@ administrator, disposable PostgreSQL, one warmup and one request per worker):
 Not 50 distinct accounts, not production performance, not a capacity
 certification. 100 users, CPU/memory and database pool saturation metrics
 were not measured.
+
+### Capacity defect found in Phase 8
+At 100 simultaneous reads on the disposable CI database (run 52950007389),
+35 of 100 requests failed with SQLAlchemy pool timeouts; mean 4,669.03 ms,
+median 5,412.4 ms, p95 5,770.54 ms, 17.20 req/s. This is a genuine saturation
+finding rather than a production benchmark. The correction adds an asynchronous
+admission queue (12 concurrent API requests per worker, 128 waiting maximum,
+10-second wait), retaining the 5+10 SQL connection pool and returning a
+correlated HTTP 503 on overload. Health probes are outside admission. Rerun
+the four concurrency levels before claiming a capacity improvement.

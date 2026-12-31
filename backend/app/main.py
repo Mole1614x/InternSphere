@@ -2,7 +2,7 @@
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, TimeoutError as DatabasePoolTimeout
 
 from app.api.health import router as health_router
 from app.api.v1.auth import router as auth_router
@@ -34,6 +34,7 @@ async def safe_validation_error(request: Request, exc: RequestValidationError) -
 @app.exception_handler(AuthConfigurationError)
 @app.exception_handler(DatabaseConfigurationError)
 @app.exception_handler(OperationalError)
+@app.exception_handler(DatabasePoolTimeout)
 async def unavailable(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=503, content={"detail": "Service unavailable."})
 

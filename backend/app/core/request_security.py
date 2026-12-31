@@ -1,4 +1,5 @@
 """Bound request bodies and record safe, correlated HTTP operational metrics."""
+import asyncio
 import json
 import logging
 from time import perf_counter
@@ -11,12 +12,21 @@ from app.core.upload_limit import UPLOAD
 
 logger = logging.getLogger("uvicorn.error")
 MAX_BODY_BYTES = 1024 * 1024
+# SQLAlchemy pool: 5 persistent + 10 overflow connections per worker.
+# Keep DB-dependent requests below that ceiling, leaving room for probes.
+MAX_CONCURRENT_API = 12
+MAX_API_WAITERS = 128
+API_WAIT_SECONDS = 10
 
 
 class RequestSecurity:
-    def __init__(self, app, max_body_bytes=MAX_BODY_BYTES):
+    def __init__(self, app, max_body_bytes=MAX_BODY_BYTES,
+                 max_concurrent_api=MAX_CONCURRENT_API, wait_seconds=API_WAIT_SECONDS):
         self.app = app
         self.max_body_bytes = max_body_bytes
+        self.slots = asyncio.Semaphore(max_concurrent_api)
+        self.wait_seconds = wait_seconds
+        self.waiting = 0
         # Replace Uvicorn's raw URL access log with the redacted event below.
         logging.getLogger("uvicorn.access").disabled = True
 
@@ -46,8 +56,28 @@ class RequestSecurity:
                     headers["Cache-Control"] = "no-store"
             await send(message)
 
-        async def reject(code, detail):
-            await JSONResponse({"detail": detail}, status_code=code)(scope, receive, decorated_send)
+        async def reject(code, detail, headers=None):
+            await JSONResponse({"detail": detail}, status_code=code, headers=headers)(scope, receive, decorated_send)
+
+        async def dispatch(incoming):
+            # Queue on the event loop, not in FastAPI's worker/DB pool. Without
+            # this bound a burst can occupy every sync worker waiting for a
+            # connection while connection-owning requests await a worker.
+            if not scope["path"].startswith("/api/"):
+                return await self.app(scope, incoming, decorated_send)
+            if self.waiting >= MAX_API_WAITERS:
+                return await reject(503, "Service busy. Try again shortly.", {"Retry-After": "2"})
+            self.waiting += 1
+            try:
+                await asyncio.wait_for(self.slots.acquire(), timeout=self.wait_seconds)
+            except TimeoutError:
+                return await reject(503, "Service busy. Try again shortly.", {"Retry-After": "2"})
+            finally:
+                self.waiting -= 1
+            try:
+                await self.app(scope, incoming, decorated_send)
+            finally:
+                self.slots.release()
 
         try:
             # Uploads have their own, separately configured multipart streaming cap.
@@ -87,9 +117,9 @@ class RequestSecurity:
                         replayed = True
                         return {"type": "http.request", "body": bytes(body), "more_body": False}
                     return await original_receive()
-                await self.app(scope, replay, decorated_send)
+                await dispatch(replay)
             else:
-                await self.app(scope, receive, decorated_send)
+                await dispatch(receive)
         except Exception as exc:
             # Do not record raw exception text, SQL parameters, headers or bodies.
             logger.error(json.dumps({"event": "request_error", "request_id": request_id,
