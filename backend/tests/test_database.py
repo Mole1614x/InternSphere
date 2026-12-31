@@ -20,6 +20,23 @@ class DatabaseConfigurationTests(unittest.TestCase):
         self.assertEqual(url.password, "s@fe:word!")
         self.assertNotIn("s@fe:word!", str(url))
 
+    def test_remote_production_requires_tls(self) -> None:
+        settings = Settings(_env_file=None, app_env="production", postgres_host="remote.example",
+                            postgres_password=SecretStr("test-only"))
+        self.assertEqual(settings.database_url().query["sslmode"], "require")
+        for insecure in ("disable", "prefer"):
+            with self.assertRaises(DatabaseConfigurationError):
+                Settings(_env_file=None, app_env="production", postgres_host="remote.example",
+                         postgres_password=SecretStr("test-only"), postgres_sslmode=insecure).database_url()
+
+    def test_local_and_verified_tls_modes(self) -> None:
+        local = Settings(_env_file=None, app_env="test", postgres_host="127.0.0.1",
+                         postgres_password=SecretStr("test-only"))
+        self.assertEqual(local.database_url().query["sslmode"], "prefer")
+        verified = Settings(_env_file=None, app_env="production", postgres_host="remote.example",
+                            postgres_password=SecretStr("test-only"), postgres_sslmode="verify-full")
+        self.assertEqual(verified.database_url().query["sslmode"], "verify-full")
+
     def test_empty_password_rejected(self) -> None:
         with self.assertRaises(DatabaseConfigurationError):
             Settings(_env_file=None, postgres_password=SecretStr("")).database_url()

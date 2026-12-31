@@ -15,7 +15,7 @@ passwords or commit demo credentials. The private preview is fictional.
 5. Work Hours/Attendance: see active sessions, recorded breaks and daily totals;
    mark or correct attendance with a reason, force-close when necessary.
 6. Assessments: filter milestones, inspect status; reschedule/bypass with reason
-   and audit trail. Real Meriton launching requires authorized integration.
+   and audit trail. Manage question banks by department/milestone and set duration; review actual demonstration attempts and scores.
 7. Projects: allocate a project, inspect submitted versions, review and approve
    or request revision. Do not approve/download an uncleared file.
 8. Analytics: use date/department/intern filters; inspect charts and attendance
@@ -30,8 +30,9 @@ passwords or commit demo credentials. The private preview is fictional.
 4. Work Hours: check in, take break, resume, then check out. Refreshing does
    not erase backend time. Attendance shows recorded days; request an admin
    correction for inaccuracies.
-5. Assessments: inspect the personalized calendar and due date; only use a
-   configured real assessment link. Preview demo results are not official.
+5. Assessments: inspect the personalized calendar and due date. Launch a due
+   demonstration assessment, select answers, verify they are saved, and submit
+   or let the countdown expire. Actual demo results are not Meriton verified.
 6. Projects: open an assignment, draft/upload permitted deliverables, submit,
    inspect review and revise. Downloads depend on security scanning.
 7. Performance: examine personal metrics and report; Notifications: inspect
@@ -39,7 +40,7 @@ passwords or commit demo credentials. The private preview is fictional.
 
 ## Demonstration sequence
 Use CI/test accounts: register → password change → assign and complete task →
-check in/break/resume/check out → attendance → milestone/exception → project
+check in/break/resume/check out → attendance → milestone/exception → timed assessment/result → project
 submission/revision → analytics/report → notification. Show production as a
 read-only smoke, not a rehearsal with actual records. Explain blocked external
 provider operations honestly.

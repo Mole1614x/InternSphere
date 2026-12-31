@@ -26,3 +26,5 @@ See the individual phases/ reports for actual commit history and evidence.
 - Live vendor, storage and recovery gates remain open.
 
 - Revised Phase 8.9 assessment integration: editable department/milestone banks, 30 starter MCQs, server-side countdown and persisted choices, automatic evaluation on submit or expiry, migrations and provider provenance.
+
+- Release hardening: migration 0012 revokes unnecessary direct Data API table/sequence grants, production remote PostgreSQL requires encryption, ClamAV refuses public and mixed-DNS addresses, and CI includes a real loopback signature test. Added final operator acceptance and backup instructions.

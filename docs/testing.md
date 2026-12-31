@@ -76,3 +76,7 @@ devices, provider recovery and sustained production load remain unverified.
 CI covers exact Pending vs open, owner-scoped preview, quarantine and admin retry, ClamAV protocol replies, frontend flows and migration 0010. The frontend job uploads fictional captures as a phase89-screenshots artifact. No real production credentials or fixture writes. See [acceptance gates](../phases/Phase-8.9.md).
 
 The revised assessment suite covers department defaults, milestone overrides, owner/admin scope, immutable configuration after launch, partial answers, timeout recovery, score correctness and provider modes. See [assessment provider](assessment-provider.md).
+
+## Phase 8.9 release-gate additions
+
+The backend workflow simulates Supabase direct API role grants, tests migration 0012 restrictions, private scanner destination validation and required production remote database encryption. The dedicated loopback real ClamAV signature fixture runs after the standard suite; it intentionally skips in ordinary runs. This checks actual scanner detection using harmless synthetic text and an isolated single-test signature, not production scanning. CI remains separate from live Supabase backup, production file object integrity and production host responsiveness.

@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     postgres_db: str = "intersphere"
     postgres_host: str = "127.0.0.1"
     postgres_port: int = Field(default=5432, ge=1, le=65535)
+    postgres_sslmode: Literal["disable", "prefer", "require", "verify-ca", "verify-full"] | None = None
 
     jwt_secret_key: SecretStr | None = None
     jwt_access_token_minutes: int = Field(default=30, ge=5, le=60)
@@ -85,6 +86,10 @@ class Settings(BaseSettings):
     def database_url(self) -> URL:
         if not self.postgres_password or not self.postgres_password.get_secret_value():
             raise DatabaseConfigurationError("Set POSTGRES_PASSWORD before connecting.")
+        loopback = self.postgres_host in ("127.0.0.1", "localhost", "::1")
+        sslmode = self.postgres_sslmode or ("require" if self.app_env == "production" and not loopback else "prefer")
+        if self.app_env == "production" and not loopback and sslmode in ("disable", "prefer"):
+            raise DatabaseConfigurationError("Production remote PostgreSQL requires encrypted transport.")
         # URL.create handles passwords containing characters such as @ and : safely.
         return URL.create(
             drivername="postgresql+psycopg",
@@ -93,6 +98,7 @@ class Settings(BaseSettings):
             host=self.postgres_host,
             port=self.postgres_port,
             database=self.postgres_db,
+            query={"sslmode": sslmode},
         )
 
 

@@ -109,3 +109,7 @@ constraints; actual provider recovery and storage backup are separate gates.
 0010_final_client_closure adds Pending constraints and immutable historical vocabulary, nullable scan engine/time, rejected status and 17 foreign-key covering indexes. Downgrade intentionally fails if it would lose newer task history or scan evidence.
 
 Migration 0011 adds department/milestone templates, question rows, administrative change history and timed snapshot fields on existing attempts. Existing result provenance is unchanged; guarded rollback prevents erasing real attempts.
+
+### Phase 8.9 release hardening
+
+0012_backend_only_grants enables RLS on the existing explicitly named application tables and revokes only direct PUBLIC, anon/authenticated grants on those tables and associated sequences. Storage/auth-provider objects and application data are untouched. The owner-role SQLAlchemy path remains available. A rollback does not re-open access.

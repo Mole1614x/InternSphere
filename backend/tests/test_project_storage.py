@@ -54,7 +54,11 @@ def test_clamd_protocol_and_fail_closed(monkeypatch,reply,expected):
         def recv(self,n):
             return replies.pop(0) if replies else b""
     replies=[reply]
-    monkeypatch.setattr(storage.socket,"create_connection",lambda address,timeout:Socket())
+    monkeypatch.setattr(storage.socket,"getaddrinfo",lambda *a,**kw:[(2,1,6,"",("10.3.2.1",3310))])
+    def connect(address,timeout):
+        assert address == ("10.3.2.1",3310)
+        return Socket()
+    monkeypatch.setattr(storage.socket,"create_connection",connect)
     stream=BytesIO(b"synthetic file");stream.seek(5)
     assert storage.ClamdScanner("private-scanner",3310,2).scan(stream)==expected
     assert b"".join(wire)==b"zINSTREAM\x00"+pack("!I",14)+b"synthetic file"+b"\x00"*4
@@ -65,6 +69,7 @@ def test_scanner_unreachable_and_unverified_clearance(monkeypatch):
     from types import SimpleNamespace
     from datetime import datetime,timezone
     def offline(*args,**kwargs):raise OSError("offline")
+    monkeypatch.setattr(storage.socket,"getaddrinfo",lambda *a,**kw:[(2,1,6,"",("10.3.2.1",3310))])
     monkeypatch.setattr(storage.socket,"create_connection",offline)
     monkeypatch.setattr(storage,"get_settings",lambda:Settings(_env_file=None,app_env="production",project_scanner="clamd",project_clamd_host="private"))
     scan=storage.scan_file(BytesIO(b"sample"))
@@ -72,3 +77,28 @@ def test_scanner_unreachable_and_unverified_clearance(monkeypatch):
     assert not storage.downloadable(SimpleNamespace(validation_status="cleared",scan_engine=None,scanned_at=None))
     assert storage.downloadable(SimpleNamespace(validation_status="cleared",scan_engine="ClamAV",scanned_at=datetime.now(timezone.utc)))
     assert not storage.downloadable(SimpleNamespace(validation_status="rejected",scan_engine="ClamAV",scanned_at=datetime.now(timezone.utc)))
+
+
+@pytest.mark.parametrize("addresses", [
+    ["8.8.8.8"], ["169.254.169.254"], ["100.64.0.1"],
+    ["10.2.3.4", "1.1.1.1"], ["2001:4860:4860::8888"],
+])
+def test_scanner_refuses_public_or_mixed_dns(monkeypatch, addresses):
+    from io import BytesIO
+    monkeypatch.setattr(storage.socket, "getaddrinfo",
+        lambda *a, **kw: [(2, 1, 6, "", (ip, 3310)) for ip in addresses])
+    def no_connection(*a, **kw):
+        pytest.fail("File data must not be transmitted to an untrusted address")
+    monkeypatch.setattr(storage.socket, "create_connection", no_connection)
+    assert storage.ClamdScanner("untrusted", 3310, 2).scan(BytesIO(b"sample")) == "quarantined"
+
+
+def test_real_clamd_signature_fixture():
+    """Run against an isolated actual ClamAV engine, never production."""
+    import os
+    from io import BytesIO
+    if os.getenv("RUN_REAL_CLAMD_CI") != "1":
+        pytest.skip("requires the dedicated loopback ClamAV CI fixture")
+    scanner = storage.ClamdScanner("127.0.0.1", 3310, 15)
+    assert scanner.scan(BytesIO(b"ordinary fictional clean project text")) == "cleared"
+    assert scanner.scan(BytesIO(b"INTERN_SPHERE_QA_SIGNATURE_ONLY")) == "rejected"

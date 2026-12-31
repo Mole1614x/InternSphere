@@ -65,3 +65,7 @@ Before merge, require backend PostgreSQL migration upgrade/check, regression sui
 ## Revised assessment acceptance (owner-approved)
 
 See [Assessment provider documentation](../docs/assessment-provider.md). Migration 0011 adds 30 department-specific starter MCQs, admin-controlled templates with audit, immutable snapshots, a backend deadline with periodic reconciliation and resume, automatic deterministic evaluation/scoring and provider-separated analytics. The existing private preview remains fictional. The original 0010 safety gates still apply. Real Meriton access is explicitly out of scope for this release.
+
+## Final release-gate review
+
+31 December: verified production remains at 0009 on Free Supabase and Free Render; no project bucket, private scanner or production assessment environment variable is configured. Migration 0012 removes direct client-role application grants. Remote production TLS encryption and private-only clamd addressing are enforced in code. See [operator release acceptance](../docs/release-acceptance.md) for exact prerequisites and the evidence ledger. No stable release is implied by CI.

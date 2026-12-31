@@ -1,5 +1,6 @@
 """Private storage boundary. Untrusted files are never executed or extracted."""
 import hashlib
+import ipaddress
 import json
 import re
 import shutil
@@ -193,6 +194,26 @@ class FileScanner(Protocol):
     def scan(self, stream) -> str: ...
 
 
+# Clamd has no native peer authentication or TLS. Restrict it to explicitly
+# private addresses, not merely ipaddress.is_private (which includes reserved
+# and metadata ranges). Connect to the validated literal to prevent DNS rebinding.
+_CLAMD_NETWORKS = tuple(ipaddress.ip_network(n) for n in (
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8",
+    "fc00::/7", "::1/128",
+))
+
+
+def private_scanner_address(host, port):
+    addresses = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    if not addresses:
+        raise ValueError("Scanner has no addresses.")
+    for _, _, _, _, address in addresses:
+        ip = ipaddress.ip_address(address[0])
+        if not any(ip.version == net.version and ip in net for net in _CLAMD_NETWORKS):
+            raise ValueError("Clamd must resolve only to a trusted private network.")
+    return addresses[0][4][0]
+
+
 class ClamdScanner:
     """ClamAV INSTREAM protocol; operator must supply a trusted private daemon."""
     def __init__(self, host, port, timeout):
@@ -207,7 +228,8 @@ class ClamdScanner:
             return left
         try:
             stream.seek(0)
-            with socket.create_connection((self.host,self.port), timeout=remaining()) as conn:
+            address = private_scanner_address(self.host, self.port)
+            with socket.create_connection((address,self.port), timeout=remaining()) as conn:
                 conn.settimeout(remaining())
                 conn.sendall(b"zINSTREAM\x00")
                 while chunk := stream.read(65536):
