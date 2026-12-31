@@ -49,6 +49,8 @@ test('live admin allocation, secure file, revision, version 2 approval and reloa
     await expect(intern.locator('.project-detail .project-status').first()).toHaveText('Submitted');
     await page.getByRole('button',{name:'Assignments & reviews'}).click();
     await page.getByLabel('Search',{exact:true}).fill(title);
+    await expect(page.getByRole('button',{name:'Assignments & reviews'})).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('.project-card').filter({hasText:title})).toContainText('Browser Intern');
     await openCard(page,title);
     const downloadPromise=page.waitForEvent('download');
     await page.getByRole('button',{name:'Download first.txt'}).click();

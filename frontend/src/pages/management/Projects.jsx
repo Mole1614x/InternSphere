@@ -84,10 +84,18 @@ function Versions({a,role,download,remove,busy}){
 export default function Projects(){
   const {base,role,preview}=useOutletContext(),admin=role==='admin';
   const {projects,publish,cancel,scope}=useIslandActivities(),request=useManagementRequest();
-  const [params,setParams]=useSearchParams(),[page,setPage]=useState(1),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false),[feedback,setFeedback]=useState(null);
+  const [params,navigateParams]=useSearchParams(),[page,setPage]=useState(1),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false),[feedback,setFeedback]=useState(null);
   const [form,setForm]=useState(''),[allocation,setAllocation]=useState(false),[archive,setArchive]=useState(false),[reason,setReason]=useState(''),[confirmed,setConfirmed]=useState(false),[deadline,setDeadline]=useState(''),[extend,setExtend]=useState(false),[submitConfirm,setSubmitConfirm]=useState(false);
   const [uploading,setUploading]=useState(null),[chosen,setChosen]=useState([]),lock=useRef(false),abort=useRef(null);
   const [detailOverride,setDetailOverride]=useState(null),[projectOverride,setProjectOverride]=useState(null);
+  // React Router search-param callbacks are not queued like React state updates.
+  // Preserve a pending tab change when the user immediately types in a filter.
+  const renderedQuery=params.toString(),queryRef=useRef({rendered:renderedQuery,pending:renderedQuery});
+  if(queryRef.current.rendered!==renderedQuery)queryRef.current={rendered:renderedQuery,pending:renderedQuery};
+  function setParams(update){
+    const next=new URLSearchParams(typeof update==='function'?update(new URLSearchParams(queryRef.current.pending)):update);
+    queryRef.current.pending=next.toString();navigateParams(next);
+  }
   const tab=admin?(params.get('tab')|| (params.get('assignment')?'assignments':'projects')):'assignments';
   const assignment=params.get('assignment'),pid=params.get('project');
   const root='/api/v1/'+role+'/projects',listPath=admin&&tab==='assignments'?root+'/assignments':root;
