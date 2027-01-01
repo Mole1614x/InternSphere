@@ -62,21 +62,26 @@ def assessment_state(row, today):
     return "overdue" if row.scheduled_date < today else "due" if row.scheduled_date == today else "upcoming"
 
 
+def utc_stamp(value):
+    """Expose a stable UTC instant even when PostgreSQL uses another session timezone."""
+    return value.astimezone(timezone.utc) if value is not None else None
+
+
 def result_public(result):
     if not result:
         return None
     return dict(id=result.id, provider_mode=result.provider_mode, obtained_score=float(result.obtained_score) if result.obtained_score is not None else None,
                 maximum_score=float(result.maximum_score) if result.maximum_score is not None else None,
                 percentage=float(result.percentage) if result.percentage is not None else None,
-                outcome=result.outcome, feedback=result.feedback, evaluated_at=result.evaluated_at, source=result.source)
+                outcome=result.outcome, feedback=result.feedback, evaluated_at=utc_stamp(result.evaluated_at), source=result.source)
 
 
 def attempt_public(attempt):
     return dict(id=attempt.id, number=attempt.number, status=attempt.status, version=attempt.version,
-                launched_at=attempt.launched_at, submitted_at=attempt.submitted_at, completed_at=attempt.completed_at,
+                launched_at=utc_stamp(attempt.launched_at), submitted_at=utc_stamp(attempt.submitted_at), completed_at=utc_stamp(attempt.completed_at),
                 provider_mode=attempt.provider_mode, sync_status=attempt.sync_status,
                 sync_error=attempt.sync_error, result=result_public(attempt.result),
-                title=attempt.demo_title,deadline_at=attempt.demo_deadline_at,
+                title=attempt.demo_title,deadline_at=utc_stamp(attempt.demo_deadline_at),
                 question_count=len(attempt.demo_questions) if attempt.demo_questions is not None else None)
 
 

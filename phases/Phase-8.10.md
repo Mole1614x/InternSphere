@@ -46,3 +46,9 @@ cross-browser checks passed. The first PostgreSQL run found a test expectation
 mismatch: disallowed personal-project allocation returns HTTP 422 with an
 explicit ownership restriction, not HTTP 409. The regression now verifies
 the exact rejection and message without weakening authorization.
+
+Additional local PostgreSQL 17 testing used an Asia/Kolkata session timezone,
+which exposed differing string offsets for the same assessment expiration
+instant. Assessment attempt and result timestamps now serialize consistently
+in UTC. Rescheduled filter logic follows explicit audit records rather than
+ordinary joining-date recalculation. This preserves accurate analytics.

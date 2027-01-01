@@ -48,3 +48,11 @@ def test_explicit_provider_and_partial_scoring(monkeypatch):
     monkeypatch.setattr(meriton,"get_settings",lambda:Settings(_env_file=None,assessment_provider="meriton"))
     assert isinstance(meriton.adapter(),meriton.MeritonAssessmentProvider)
     with pytest.raises(meriton.ProviderUnavailable):meriton.adapter().launch(1)
+
+
+def test_assessment_timestamp_is_independent_of_database_timezone():
+    from datetime import datetime,timezone,timedelta
+    from app.services.assessments import utc_stamp
+    instant=datetime(2027,1,1,12,0,tzinfo=timezone(timedelta(hours=5,minutes=30)))
+    assert utc_stamp(instant).isoformat()=="2027-01-01T06:30:00+00:00"
+    assert utc_stamp(None) is None
