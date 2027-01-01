@@ -9,7 +9,7 @@ export const internNav = [
   { title: 'Work Hours', path: 'work-hours', icon: Clock3 },
   { title: 'Attendance', path: 'attendance', icon: CalendarCheck },
   { title: 'Assessments', path: 'assessments', icon: Layers3 },
-  { title: 'Projects', path: 'projects', icon: FolderClosed },
+  { title: 'Project Workspace', path: 'projects', icon: FolderClosed },
   { title: 'My Performance', path: 'performance', icon: ChartNoAxesCombined },
   { title: 'Notifications', path: 'notifications', icon: Bell },
   { title: 'Profile', path: 'profile', icon: UserRound },

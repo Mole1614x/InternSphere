@@ -186,3 +186,59 @@ def test_authorized_rescan_preserves_quarantine_and_audits(projects,monkeypatch)
     assert d["current"]["files"][0]["validation_status"]=="quarantined"
     assert any(h["action"]=="file_rescanned" for h in d["history"])
     assert c.get(admin+f"/files/{fid}/preview",headers=a).status_code==423
+
+
+def test_personal_project_submission_and_scope(projects):
+    c,a,i,o,ids,deps,today=projects
+    body={"title":"Personal prototype","description":"An original internship contribution","deadline":str(today+timedelta(days=3))}
+    assert c.post(I,headers=a,json=body).status_code==403
+    assert c.post(I,headers=i,json=body|{"department_id":deps[1]}).status_code==422
+    item=ok(c.post(I,headers=i,json=body),201)
+    assert item["project"]["title"]==body["title"] and item["project"]["department_id"]==deps[0]
+    assert c.post(I,headers=i,json=body).status_code==409
+    assert c.get(I+f'/assignments/{item["id"]}',headers=o).status_code==404
+    p=ok(c.get(A+f'/{item["project_id"]}',headers=a))
+    assert p["personal"] and p["assignment_count"]==1
+    assert c.post(A+f'/{p["id"]}/allocate',headers=a,json={"version":p["version"],"intern_user_ids":[ids[1]]}).status_code==409
+    path,d=drafts(projects,item)
+    d=ok(up(c,i,path,d))
+    assert ok(submit(c,i,path,d))["status"]=="submitted"
+
+
+def format_samples():
+    from io import BytesIO
+    import zipfile
+    for ext in sorted(storage.TEXT):
+        data=b'{"cells":[]}' if ext==".ipynb" else b'{"sample":true}' if ext==".json" else b"synthetic contribution"
+        yield "sample"+ext,data
+    for ext,member in {".zip":"sample.txt",**storage.OFFICE}.items():
+        out=BytesIO()
+        with zipfile.ZipFile(out,"w") as z:
+            z.writestr(member,"<document/>")
+            if ext!=".zip":z.writestr("[Content_Types].xml","<Types/>")
+        yield "sample"+ext,out.getvalue()
+    from PIL import Image
+    for ext,kind in ((".png","PNG"),(".jpg","JPEG"),(".jpeg","JPEG")):
+        out=BytesIO();Image.new("RGB",(2,2),"teal").save(out,kind);yield "sample"+ext,out.getvalue()
+    from reportlab.pdfgen import canvas
+    out=BytesIO();pdf=canvas.Canvas(out);pdf.drawString(30,30,"Demo");pdf.save()
+    yield "sample.pdf",out.getvalue()
+    from pathlib import Path
+    for ext in (".mp4",".webm"):
+        yield "sample"+ext,(Path(__file__).parent/"fixtures"/("demo"+ext)).read_bytes()
+
+
+
+@pytest.mark.parametrize("filename,data",list(format_samples()),ids=[x[0] for x in format_samples()])
+def test_supported_format_api_round_trip(projects,monkeypatch,filename,data):
+    from pathlib import Path
+    c,a,i,o,ids,deps,today=projects;_,item=assigned(projects);path,d=drafts(projects,item)
+    ext=Path(filename).suffix
+    d=ok(up(c,i,path,d,filename,data,storage.TYPES[ext]))
+    fid=d["current"]["files"][0]["id"];url=path+f"/files/{fid}"
+    assert c.get(url,headers=i).content==data
+    assert c.get(url,headers=o).status_code==404
+    preview=c.get(url+"/preview",headers=i)
+    assert preview.status_code==(415 if ext in storage.OFFICE or ext==".zip" else 200)
+    ok(submit(c,i,path,d))
+    assert c.get(url.replace("/intern/","/admin/"),headers=a).content==data

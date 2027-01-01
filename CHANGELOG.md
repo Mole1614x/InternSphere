@@ -29,3 +29,11 @@ See the individual phases/ reports for actual commit history and evidence.
 
 - Release hardening: migration 0012 revokes unnecessary direct Data API table/sequence grants, production remote PostgreSQL requires encryption, ClamAV refuses public and mixed-DNS addresses, and CI includes a real loopback signature test. Added final operator acceptance and backup instructions.
 - Recover from the free-backend cold-start page or initial session timeout with one cancellable read-only retry and actionable loading feedback.
+
+## Phase 8.10 — submission hardening
+
+- Added audited administrative work status commands, personal intern projects,
+  pending/rescheduled filters, lazy-loaded Recharts and more upload validation.
+- Added a complete isolated Docker evaluator, generated fictional accounts,
+  requirement map, handover and automated Docker smoke verification.
+- Existing production promotion and security configuration gates remain separate.

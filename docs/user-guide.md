@@ -50,3 +50,15 @@ provider operations honestly.
 Pending means waiting, not all unfinished work. Select Pending explicitly to view those assignments; resume when ready. Open project attachments using Preview for supported clean/isolated files; ZIP and Office use Download. Administrators may retry security scans on quarantined submitted files if the trusted scanner is available; rejected files require a new revision. Analytics details explain scheduled, recorded and per-intern averages.
 
 Open Assessments → Manage question banks as admin to create or edit an assessment per department and milestone. Interns start a due assessment, select answers (each confirmed save persists), view the timer, and submit; expiry auto-grades saved choices. Results explicitly say demonstration, not Meriton verified.
+
+## Phase 8.10 updates
+
+- Intern → **Project Workspace** → **New personal project**: give it a title,
+  description and deadline inside your current internship; then create a draft,
+  attach your contribution and submit to admin. Personal projects are not
+  allocatable to other interns.
+- Admin → **Work Hours** → record details: select **Set Active**, **Sign Out**
+  or **Close session (Launched)** as applicable. Confirm and explain the change;
+  it is saved with the actor, timestamp and audit action. No time is backdated.
+- Assessment **Pending (due today)** and **Rescheduled** can be filtered without
+  losing the true underlying lifecycle. Review the original and revised dates.

@@ -10,7 +10,7 @@ async function login(page,email,password){
   await page.getByLabel('Password',{exact:true}).fill(password);
   await page.getByRole('button',{name:'Sign in',exact:true}).click();
 }
-async function projects(page){await page.getByRole('navigation').getByRole('link',{name:'Projects',exact:true}).click();}
+async function projects(page){await page.getByRole('navigation').getByRole('link',{name:/^Projects$|^Project Workspace$/}).click();}
 async function openCard(page,title){
   await page.locator('.project-card').filter({has:page.getByRole('heading',{name:title,exact:true})}).getByRole('button',{name:'View details'}).click();
   await expect(page.locator('.project-detail')).toBeVisible();

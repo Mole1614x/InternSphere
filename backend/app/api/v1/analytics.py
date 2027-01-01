@@ -13,7 +13,7 @@ class Filters:
         internship_status:Literal["ongoing","completed","upcoming","inactive"]|None=None,
         duration_id:Annotated[int|None,Query(gt=0)]=None,
         task_status:Literal["not_started","in_progress","pending","blocked","completed"]|None=None,
-        assessment_status:Literal["upcoming","due","overdue","in_progress","submitted","evaluation_pending","completed","bypassed"]|None=None,
+        assessment_status:Literal["upcoming","due","overdue","in_progress","submitted","evaluation_pending","completed","bypassed","pending","rescheduled"]|None=None,
         project_status:Literal["assigned","draft","submitted","under_review","revision_required","approved"]|None=None,
         attendance_status:Literal["present","absent","on_leave","non_working","unmarked","future"]|None=None):
         self.values=dict(start=start,end=end,period=period,internship_status=internship_status,duration_id=duration_id,task_status=task_status,

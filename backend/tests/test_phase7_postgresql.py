@@ -111,3 +111,30 @@ def test_metric_edge_cases():
     assert a["completion_percentage"]==100 and a["average_percentage"] is None
     p=project_metrics([{"status":"approved","submitted_versions":3,"overdue":False}]);assert p["approved"]==1 and p["completion_percentage"]==100
     assert safe(" =SUM(A1:A2)").startswith("'")
+
+
+def test_all_client_analytics_filter_dimensions(phase7):
+    c,a,i,o,ids,deps,today=phase7
+    task=create(phase7,title="Filter verification")
+    duration=next(d["id"] for d in c.get("/api/v1/admin/internship-durations",headers=a).json() if d["code"]=="60_days")
+    base={"start":str(today),"end":str(today+timedelta(days=15)),"department_id":deps[0],"intern_user_id":ids[0]}
+    url="/api/v1/admin/analytics"
+    def request(**params):
+        response=c.get(url,headers=a,params=base|params)
+        assert response.status_code==200,response.text
+        return response.json()
+    unfiltered=request()
+    assert [p["id"] for p in unfiltered["profiles"]]==[ids[0]]
+    assert any(t["id"]==task["id"] for t in unfiltered["records"]["tasks"])
+    assert request(duration_id=duration)["profiles"]==unfiltered["profiles"]
+    assert not request(department_id=deps[1])["profiles"]
+    assert not request(intern_user_id=ids[1])["profiles"]
+    assert request(task_status="not_started")["summary"]["tasks"]["total"]==1
+    assert request(task_status="completed")["summary"]["tasks"]["total"]==0
+    combined=request(duration_id=duration,attendance_status="unmarked",task_status="not_started",assessment_status="upcoming",project_status="approved")
+    for key,expected in (("attendance","unmarked"),("tasks","not_started"),("assessments","upcoming"),("projects","approved")):
+        for row in combined["records"][key]:
+            assert row.get("attendance_status",row.get("status"))==expected
+    assert len(combined["records"]["tasks"])==1 and len(combined["records"]["assessments"])==1
+    assert not combined["records"]["projects"]
+    assert not request(start=str(today+timedelta(days=1)))["records"]["tasks"]

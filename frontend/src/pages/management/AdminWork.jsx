@@ -39,9 +39,9 @@ function RecordDetail({row,revision,perform,busy,onClose}){
     e.preventDefault();
     const request_id=crypto.randomUUID();
     const base={intern_user_id:row.intern_user_id,attendance_date:row.attendance_date,version:editingVersion,request_id,reason};
-    if(mode==='close'){
-      if(!window.confirm('Close this intern’s open session?'))return;
-      perform('/api/v1/admin/work/'+row.intern_user_id+'/force-close','POST',{session_id:editingSession.id,version:editingSession.version,request_id,reason},'Session closed',()=>setMode(''));
+    if(['close','sign_out','activate'].includes(mode)){
+      if(!window.confirm(mode==='activate'?'Start or resume productive time now for this intern?':'Close this intern’s open session?'))return;
+      perform('/api/v1/admin/work/'+row.intern_user_id+'/status','POST',{status:mode==='activate'?'active':mode==='close'?'launched':'sign_out',session_id:editingSession?.id??null,version:editingSession?.version??null,request_id,reason,confirm:true},mode==='activate'?'Session activated':'Session closed',()=>setMode(''));
     }else if(mode==='hours'){
       if(!window.confirm('Save this audited duration correction?'))return;
       perform('/api/v1/admin/work/hours','PUT',{...base,productive_seconds:Number(productive),break_seconds:Number(breaks)},'Hours corrected',()=>setMode(''));
@@ -56,7 +56,9 @@ function RecordDetail({row,revision,perform,busy,onClose}){
       <SessionList sessions={record.sessions} timezone={record.timezone}/>
       {record.corrected_at&&<p className="management-note">Original totals: {duration(record.raw_productive_seconds)} productive, {duration(record.raw_break_seconds)} break. Latest reason: {record.correction_reason}</p>}
       <div className="work-controls">
-        {opened?<button type="button" className="outline-button" onClick={()=>startMode('close')}>Close session (Launched)</button>:<>
+        {opened?<><button type="button" className="outline-button" onClick={()=>startMode('close')}>Close session (Launched)</button><button type="button" className="outline-button" onClick={()=>startMode('sign_out')}>Sign Out</button>
+          {opened.status==='on_break'&&!record.requires_attention&&<button type="button" className="outline-button" onClick={()=>startMode('activate')}>Set Active (resume)</button>}</>:<>
+          {record.eligible&&record.working_day&&!record.corrected_at&&['present','unmarked'].includes(record.attendance_status)&&row.attendance_date===(record.organization_date||todayISO())&&<button type="button" className="outline-button" onClick={()=>startMode('activate')}>Set Active (start now)</button>}
           <button type="button" className="outline-button" onClick={()=>startMode('attendance')}>Correct attendance</button>
           {record.sessions?.length>0&&<button type="button" className="outline-button" onClick={()=>startMode('hours')}>Correct hours</button>}
         </>}
@@ -65,7 +67,7 @@ function RecordDetail({row,revision,perform,busy,onClose}){
         {mode==='attendance'&&<label>Attendance status<select value={attendance} onChange={e=>setAttendance(e.target.value)}>{attendanceStates.slice(0,4).map(s=><option key={s} value={s}>{attendanceLabel(s)}</option>)}</select></label>}
         {mode==='hours'&&<><label>Productive seconds<input type="number" min="0" max="90000" value={productive} onChange={e=>setProductive(e.target.value)} required/></label><label>Break seconds<input type="number" min="0" max="90000" value={breaks} onChange={e=>setBreaks(e.target.value)} required/></label></>}
         <label className="field-wide">Reason<textarea value={reason} onChange={e=>setReason(e.target.value)} minLength={5} maxLength={1000} required/></label>
-        <button className="ocean-button" type="submit" disabled={busy||reason.trim().length<5}>{mode==='close'?'Confirm closure':mode==='hours'?'Save hours correction':'Save attendance'}</button>
+        <button className="ocean-button" type="submit" disabled={busy||reason.trim().length<5}>{mode==='close'||mode==='sign_out'?'Confirm closure':mode==='activate'?'Confirm activation':mode==='hours'?'Save hours correction':'Save attendance'}</button>
         <button className="outline-button" type="button" onClick={()=>setMode('')}>Cancel</button>
       </form>}
       <h3>Audit history</h3>

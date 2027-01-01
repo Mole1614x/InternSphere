@@ -2,7 +2,7 @@
 from datetime import date
 from typing import Literal
 from uuid import UUID
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 WorkState = Literal["not_checked_in", "active", "on_break", "checked_out"]
 AttendanceState = Literal["present", "absent", "on_leave", "non_working", "unmarked", "future"]
@@ -20,6 +20,22 @@ class Transition(Command):
 
 class ForceClose(Transition):
     reason: str = Field(min_length=5, max_length=1000)
+
+
+class AdminStatusChange(Command):
+    status: Literal["active", "launched", "sign_out"]
+    session_id: int | None = Field(default=None, gt=0)
+    version: int | None = Field(default=None, gt=0)
+    reason: str = Field(min_length=5, max_length=1000)
+    confirm: Literal[True]
+
+    @model_validator(mode="after")
+    def matching_session(self):
+        if (self.session_id is None) != (self.version is None):
+            raise ValueError("Session ID and version must be supplied together.")
+        if self.status != "active" and self.session_id is None:
+            raise ValueError("Select an open session.")
+        return self
 
 
 class AttendanceCorrection(Command):

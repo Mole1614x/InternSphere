@@ -43,6 +43,17 @@ function Allocation({p,busy,allocate,revision}){
     <button className="ocean-button" disabled={busy||(all?!confirmed:!selected.length)} onClick={()=>allocate({version:p.version,intern_user_ids:selected,all_department:all,confirm:confirmed})}>{all?'Allocate to department':'Assign '+selected.length+' intern(s)'}</button>
   </GlassCard>
 }
+function PersonalProjectForm({today,busy,save,cancel}){
+  const [title,setTitle]=useState(''),[description,setDescription]=useState(''),[deadline,setDeadline]=useState(dateInput(today));
+  return <GlassCard className="management-form"><h2>New individual contribution</h2>
+    <form onSubmit={e=>{e.preventDefault();save({title,description,deadline});}}>
+      <div className="management-fields"><label>Project title<input required maxLength={180} value={title} onChange={e=>setTitle(e.target.value)}/></label>
+        <label>Deadline<input required type="date" min={dateInput(today)} value={deadline} onChange={e=>setDeadline(e.target.value)}/></label>
+        <label className="project-wide">Project description<textarea required maxLength={10000} rows={3} value={description} onChange={e=>setDescription(e.target.value)}/></label></div>
+      <p className="management-note">Only you can submit this contribution. Your department is assigned automatically, and an administrator reviews the deliverables.</p>
+      <div className="project-actions"><button className="ocean-button" disabled={busy}>Create contribution</button><button type="button" className="outline-button" onClick={cancel}>Cancel</button></div>
+    </form></GlassCard>;
+}
 function DraftForm({a,busy,save}){
   const s=a.current?.status==='draft'?a.current:null;
   const [values,setValues]=useState({description:s?.description||'',note:s?.note||'',repository_url:s?.repository_url||''});
@@ -152,10 +163,11 @@ export default function Projects(){
     }catch(e){setFeedback({message:errorMessage(e),error:true});announce('Download unavailable',1);}
   }
   return <section className="secondary-page project-page">
-    <Heading base={base} title={admin?'Projects':'Project Workspace'} subtitle={admin?'Allocate deliverables and review submitted versions.':'Your assignments, deliverables and feedback.'} action={admin&&<button className="ocean-button" disabled={busy} onClick={()=>{open('project',null);setForm('create')}}>New project</button>}/>
+    <Heading base={base} title={admin?'Projects':'Project Workspace'} subtitle={admin?'Allocate deliverables and review submitted versions.':'Your assignments, deliverables and feedback.'} action={<button className="ocean-button" disabled={busy} onClick={()=>{open(admin?'project':'assignment',null);setForm(admin?'create':'personal')}}>{admin?'New project':'New contribution'}</button>}/>
     {summary&&<GlassCard className="project-metrics">{(admin?[['Projects',summary.projects],['Assignments',summary.total],['Pending reviews',summary.pending_reviews],['Revision required',summary.revision_required],['Approved',summary.approved],['Overdue',summary.overdue]]:[['Assigned',summary.total],['In progress',summary.draft],['Awaiting review',summary.pending_reviews],['Revision required',summary.revision_required],['Approved',summary.approved],['Overdue',summary.overdue]]).map(([k,v])=><div key={k}><small>{k}</small><strong><RedNumber value={String(v)}/></strong></div>)}</GlassCard>}
     {projects.status==='stale'&&<p role="alert" className="management-notice">Project summary unavailable. <button className="text-link" onClick={projects.refresh}>Retry</button></p>}
     <div aria-live="polite"><Notice feedback={feedback}/></div>
+    {form==='personal'&&!admin&&<PersonalProjectForm today={projects.snapshot?.organization_date} busy={busy} cancel={()=>setForm('')} save={body=>act(root,'POST',body,'Contribution created',x=>{setForm('');param('assignment',x.id)})}/>}
     {form==='create'&&<ProjectForm departments={dept.data?.items||[]} today={projects.snapshot?.organization_date} busy={busy} cancel={()=>setForm('')} save={body=>act(root,'POST',body,'Project created',x=>{setForm('');param('project',x.id)})}/>}
     {admin&&<div className="appearance-options" role="group" aria-label="Project view"><button aria-pressed={tab==='projects'} disabled={busy} onClick={()=>changeTab('projects')}>Projects</button><button aria-pressed={tab==='assignments'} disabled={busy} onClick={()=>changeTab('assignments')}>Assignments & reviews</button></div>}
     <div className="management-filters project-filters">
@@ -172,7 +184,7 @@ export default function Projects(){
     {pid&&admin&&<>{!p&&<FeedState feed={projectDetail} retry={()=>setRevision(v=>v+1)}/>}
       {p&&<GlassCard className="management-form project-detail"><div className="project-row"><h2>{p.title}</h2><button className="outline-button" disabled={busy} onClick={()=>open('project',null)}>Close</button></div><p>{p.department_name} · Due {dateText(p.deadline)}</p>
       {fields.slice(1).map(k=><div className="project-content" key={k}><h3>{label(k)}</h3><p>{p[k]}</p></div>)}
-      {!p.archived_at&&<div className="project-actions"><button className="ocean-button" disabled={busy} onClick={()=>setAllocation(v=>!v)}>Allocate project</button><button className="outline-button" disabled={busy} onClick={()=>setForm(form==='edit'?'':'edit')}>Edit project</button><button className="outline-button" disabled={busy} onClick={()=>{setArchive(v=>!v);setConfirmed(false)}}>Archive project</button></div>}
+      {!p.archived_at&&<div className="project-actions">{!p.personal&&<button className="ocean-button" disabled={busy} onClick={()=>setAllocation(v=>!v)}>Allocate project</button>}<button className="outline-button" disabled={busy} onClick={()=>setForm(form==='edit'?'':'edit')}>Edit project</button><button className="outline-button" disabled={busy} onClick={()=>{setArchive(v=>!v);setConfirmed(false)}}>Archive project</button></div>}
       <button className="text-link" onClick={()=>{reset();setPage(1);setParams({tab:'assignments',project_id:p.id})}}>View assigned interns</button>
       {p.history?.length>0&&<details><summary>Project change history</summary>{p.history.map(h=><p key={h.id}>{label(h.action)} · {dateText(h.created_at)} {h.changes?.reason&&'· '+h.changes.reason}</p>)}</details>}
       {archive&&!p.archived_at&&<form className="project-draft" onSubmit={e=>{e.preventDefault();act(root+'/'+p.id+'/archive','POST',{version:p.version,reason,confirm:true},'Project archived',()=>setArchive(false))}}><label>Archive reason<input value={reason} minLength={5} required onChange={e=>setReason(e.target.value)}/></label><label className="project-check"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> Preserve history and close further changes</label><button type="submit" className="ocean-button" disabled={busy||!confirmed}>Confirm archive</button></form>}

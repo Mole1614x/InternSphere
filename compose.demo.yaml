@@ -1,0 +1,56 @@
+# Disposable, local-only evaluator installation; never connects to hosted services.
+name: intersphere-demo
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: intersphere_demo
+      POSTGRES_DB: intersphere_demo
+      POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:?Run scripts/start-demo.sh}
+    volumes:
+      - demo_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U intersphere_demo -d intersphere_demo"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  backend:
+    build: ./backend
+    # Share only the local DB service's network namespace so the strict
+    # loopback-only development storage and seed safety checks remain intact.
+    network_mode: service:db
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: development
+      POSTGRES_USER: intersphere_demo
+      POSTGRES_DB: intersphere_demo
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:?Run scripts/start-demo.sh}
+      JWT_SECRET_KEY: ${DEMO_JWT_SECRET:?Run scripts/start-demo.sh}
+      AUTH_COOKIE_SECURE: "false"
+      ASSESSMENT_PROVIDER: demo
+      PROJECT_STORAGE: local
+      PROJECT_LOCAL_ROOT: /app/private
+      PROJECT_ALLOW_ISOLATED_UNSCANNED: "true"
+      DEMO_SEED_ENABLED: "1"
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:?Run scripts/start-demo.sh}
+      DEMO_INTERN_PASSWORD: ${DEMO_INTERN_PASSWORD:?Run scripts/start-demo.sh}
+    volumes:
+      - demo_files:/app/private
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-5173}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+volumes:
+  demo_db:
+  demo_files:

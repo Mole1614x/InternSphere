@@ -181,11 +181,13 @@ def collect(db, *, owner=None, department_id=None, intern_id=None, start=None, e
             state="scheduled"  # fictional execution never satisfies an operational obligation
         if state=="scheduled": state="overdue" if a.scheduled_date<today else "due" if a.scheduled_date==today else "upcoming"
         score=float(result.percentage) if result and result.percentage is not None and not excluded and result.provider_mode==("demo" if demo else "real") else None
-        row=dict(id=a.id,title=f"Assessment {a.sequence}",intern_user_id=u.id,intern_name=u.full_name,
+        row=dict(id=a.id,title=f"Assessment {a.sequence}",rescheduled=a.scheduled_date!=a.original_scheduled_date,intern_user_id=u.id,intern_name=u.full_name,
                  department_id=p.department_id,date=a.scheduled_date,status=state,score=score,
                  provider=attempt.provider_mode if attempt else None,demo_excluded=bool(excluded and attempt.provider_mode=="demo"),other_provider_excluded=bool(excluded and attempt.provider_mode=="real"),
                  provider_failed=bool(attempt and attempt.sync_status=="failed" and not excluded))
-        if not assessment_status or row["status"]==assessment_status: assessments.append(row)
+        if (not assessment_status or row["status"]==assessment_status or
+            (assessment_status=="pending" and state=="due") or
+            (assessment_status=="rescheduled" and row["rescheduled"])): assessments.append(row)
     projects=[]
     stmt=select(ProjectAssignment).join(ProjectAssignment.project).options(joinedload(ProjectAssignment.project),
         selectinload(ProjectAssignment.submissions)).where(ProjectAssignment.intern_profile_id.in_(pid),

@@ -52,7 +52,7 @@ status/field changes. All mutations and history writes share one transaction.
 See [Phase 3 schema and ER diagram](../phases/Phase-3.md).
 
 
-## Current domain relationships (head 0009)
+## Core domain relationships (through 0009)
 
 The original identity ER diagram above is retained as the foundation. This
 domain-level diagram supplements it with the principal foreign-key relations;
@@ -113,3 +113,30 @@ Migration 0011 adds department/milestone templates, question rows, administrativ
 ### Phase 8.9 release hardening
 
 0012_backend_only_grants enables RLS on the existing explicitly named application tables and revokes only direct PUBLIC, anon/authenticated grants on those tables and associated sequences. Storage/auth-provider objects and application data are untouched. The owner-role SQLAlchemy path remains available. A rollback does not re-open access.
+
+## Phase 8.10 schema status
+
+The final schema is defined by the entire Alembic chain through 0012 and all
+models in backend/app/models. The additional demonstration assessment tables
+are connected as follows; Phase 8.10 uses existing columns and audits and does
+not introduce destructive migrations.
+
+```mermaid
+erDiagram
+  DEPARTMENTS ||--o{ DEMO_ASSESSMENT_TEMPLATES : defines
+  DEMO_ASSESSMENT_TEMPLATES ||--o{ DEMO_ASSESSMENT_QUESTIONS : contains
+  DEMO_ASSESSMENT_TEMPLATES ||--o{ DEMO_ASSESSMENT_CHANGES : tracks
+  ASSESSMENT_SCHEDULES ||--o{ ASSESSMENT_ATTEMPTS : attempted
+  DEMO_ASSESSMENT_TEMPLATES ||--o{ ASSESSMENT_ATTEMPTS : snapshot
+  ASSESSMENT_ATTEMPTS ||--o| ASSESSMENT_RESULTS : evaluates
+  USERS ||--o{ PROJECTS : creates
+  PROJECTS ||--o{ PROJECT_ASSIGNMENTS : assigns
+  INTERN_PROFILES ||--o{ PROJECT_ASSIGNMENTS : owns
+  PROJECT_ASSIGNMENTS ||--o{ PROJECT_SUBMISSIONS : versions
+  PROJECT_SUBMISSIONS ||--o{ PROJECT_FILES : contains
+  PROJECT_SUBMISSIONS ||--o{ PROJECT_REVIEWS : reviewed
+```
+
+A personal project remains in the same normalized project/assignment schema;
+its creator's role determines personal ownership. Administrative work changes
+are written to the existing timestamped WorkStatusHistory with actor/reason.

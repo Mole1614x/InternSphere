@@ -68,7 +68,7 @@ export function previewAssessmentRequest(path,options,interns,calendar,paginated
   const match=url.pathname.match(/\/assessments\/(\d+)(?:\/([a-z-]+))?$/);
   if(!match){
     if(!admin)return response(all);
-    const filtered=all.filter(a=>['department_id','intern_user_id','status','sequence'].every(k=>!p.get(k)||String(a[k])===p.get(k))&&(!p.get('q')||a.intern_name.toLowerCase().includes(p.get('q').toLowerCase()))&&(!p.get('date_from')||a.scheduled_date>=p.get('date_from'))&&(!p.get('date_to')||a.scheduled_date<=p.get('date_to'))&&(!p.get('evaluation_status')||p.get('evaluation_status')===(a.attempt?.result?'evaluated':a.can_sync?'awaiting':'not_evaluated'))&&(!p.get('sync_status')||a.attempt?.sync_status===p.get('sync_status')));
+    const filtered=all.filter(a=>['department_id','intern_user_id','status','sequence'].every(k=>!p.get(k)||(k==='status'&&p.get(k)==='pending'?a.status==='due':k==='status'&&p.get(k)==='rescheduled'?a.scheduled_date!==a.original_scheduled_date:String(a[k])===p.get(k)))&&(!p.get('q')||a.intern_name.toLowerCase().includes(p.get('q').toLowerCase()))&&(!p.get('date_from')||a.scheduled_date>=p.get('date_from'))&&(!p.get('date_to')||a.scheduled_date<=p.get('date_to'))&&(!p.get('evaluation_status')||p.get('evaluation_status')===(a.attempt?.result?'evaluated':a.can_sync?'awaiting':'not_evaluated'))&&(!p.get('sync_status')||a.attempt?.sync_status===p.get('sync_status')));
     return response(paginated(filtered.sort((a,b)=>a.scheduled_date.localeCompare(b.scheduled_date)||a.id-b.id),p));
   }
   const a=all.find(a=>a.id===Number(match[1])),action=match[2];
