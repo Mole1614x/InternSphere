@@ -81,7 +81,7 @@ def organization_calendar(admin:AdminUser,db:DBSession,department_id:int|None=No
     if date_from: stmt=stmt.where(Schedule.scheduled_date>=date_from)
     if date_to: stmt=stmt.where(Schedule.scheduled_date<=date_to)
     if status=="pending": stmt=stmt.where(state_expression(today)=="due")
-    elif status=="rescheduled": stmt=stmt.where(Schedule.scheduled_date!=Schedule.original_scheduled_date)
+    elif status=="rescheduled": stmt=stmt.where(Schedule.history.any(History.action=="rescheduled"))
     elif status: stmt=stmt.where(state_expression(today)==status)
     if evaluation_status=="awaiting": stmt=stmt.where(Schedule.status.in_(["submitted","evaluation_pending"]))
     if evaluation_status=="evaluated": stmt=stmt.where(Schedule.attempts.any(Attempt.result.has()))

@@ -8,7 +8,7 @@ from sqlalchemy import delete, select, func
 from app.db.connection import get_session_factory
 from app.models import Attendance, WorkPolicy, WorkSession, WorkBreak, WorkHistory
 from app.services import work as svc
-from test_tasks_postgresql import workspace  # real role/auth fixtures
+from test_tasks_postgresql import workspace, pytestmark  # real role/auth fixtures
 
 INTERN = "/api/v1/intern/work"
 ADMIN = "/api/v1/admin/work"

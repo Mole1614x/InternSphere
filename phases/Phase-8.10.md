@@ -40,3 +40,9 @@ bucket configuration, authorized hosted acceptance, and a safe backup/promotion
 remain distinct operator obligations. Actual macOS installation requires Docker
 Desktop on a Mac; CI is Linux and does not certify physical Apple hardware.
 The existing Pillow advisory remains until a supported patched release is available.
+
+Initial PR #31 verification: Docker migration/seed/API smoke, security and
+cross-browser checks passed. The first PostgreSQL run found a test expectation
+mismatch: disallowed personal-project allocation returns HTTP 422 with an
+explicit ownership restriction, not HTTP 409. The regression now verifies
+the exact rejection and message without weakening authorization.

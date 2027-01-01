@@ -82,7 +82,7 @@ export default function Assessments() {
       {!a&&!detail.error&&<p role="status">Loading details…</p>}
       {a&&<>
         <h3>{a.provider_mode==='demo'?'Demonstration':'Meriton AI'} – Assessment {String(a.sequence).padStart(2,'0')} · Day {a.milestone_day}</h3>
-        <p>{friendlyDate(a.scheduled_date)} · {label(a.status)}{a.original_scheduled_date!==a.scheduled_date?' · Rescheduled · Originally '+friendlyDate(a.original_scheduled_date):''}</p>
+        <p>{friendlyDate(a.scheduled_date)} · {label(a.status)}{a.rescheduled?' · Rescheduled · Originally '+friendlyDate(a.original_scheduled_date):''}</p>
         {a.attempt&&<p>Attempt {a.attempt.number} · {a.attempt.provider_mode==='demo'?'Demonstration':label(a.attempt.provider_mode)} · {label(a.attempt.sync_status)}{a.attempt.sync_error?' — '+a.attempt.sync_error:''}</p>}
         <Score result={a.attempt?.result}/>
         <div className="assessment-actions">
@@ -102,7 +102,7 @@ export default function Assessments() {
     </GlassCard>}
     <div className="assessment-list">{list.data?.items?.map(a=><GlassCard key={a.id} className="assessment-card">
       <div className="assessment-icon"><CalendarDays size={24}/></div>
-      <div className="assessment-copy"><h2>Assessment {String(a.sequence).padStart(2,'0')}</h2><p>{friendlyDate(a.scheduled_date)} · Day {a.milestone_day}</p>{a.original_scheduled_date&&a.original_scheduled_date!==a.scheduled_date&&<p>Rescheduled · Originally {friendlyDate(a.original_scheduled_date)}</p>}{isAdmin&&<p><Link className="text-link" to={base+'/interns?q='+encodeURIComponent(a.intern_name)}>{a.intern_name}</Link> · {a.department_name}</p>}{a.attempt&&<p>Attempt {a.attempt.number} · {label(a.attempt.status)}</p>}{a.attempt?.result&&<p>{a.attempt.result.provider_mode==='demo'?'Demo score':'Score'}: {a.attempt.result.percentage??'—'}{a.attempt.result.percentage!=null?'%':''} · {new Date(a.attempt.result.evaluated_at).toLocaleDateString()}</p>}</div>
+      <div className="assessment-copy"><h2>Assessment {String(a.sequence).padStart(2,'0')}</h2><p>{friendlyDate(a.scheduled_date)} · Day {a.milestone_day}</p>{a.rescheduled&&a.original_scheduled_date&&<p>Rescheduled · Originally {friendlyDate(a.original_scheduled_date)}</p>}{isAdmin&&<p><Link className="text-link" to={base+'/interns?q='+encodeURIComponent(a.intern_name)}>{a.intern_name}</Link> · {a.department_name}</p>}{a.attempt&&<p>Attempt {a.attempt.number} · {label(a.attempt.status)}</p>}{a.attempt?.result&&<p>{a.attempt.result.provider_mode==='demo'?'Demo score':'Score'}: {a.attempt.result.percentage??'—'}{a.attempt.result.percentage!=null?'%':''} · {new Date(a.attempt.result.evaluated_at).toLocaleDateString()}</p>}</div>
       <div className="assessment-state"><span className={'status-chip assessment-'+a.status}>{label(a.status)}</span><small>{assessmentTiming(a)}</small><button className="text-link" onClick={()=>select(a.id)}>View details</button></div>
     </GlassCard>)}</div>
     {!isAdmin&&list.data?.items.filter(a=>a.attempt?.result?.percentage!=null).length>=2&&<GlassCard className="assessment-overview"><h2>Evaluated score history</h2>{list.data.items.filter(a=>a.attempt?.result?.percentage!=null).map(a=><div key={a.id}><div className="progress-label"><span>Assessment {a.sequence} · {a.attempt.result.provider_mode==='demo'?'Demo':'Provider'}</span><strong>{a.attempt.result.percentage}%</strong></div><ProgressBar value={a.attempt.result.percentage} label={'Assessment '+a.sequence+' evaluated score'}/></div>)}</GlassCard>}

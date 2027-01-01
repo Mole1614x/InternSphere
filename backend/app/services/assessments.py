@@ -89,6 +89,7 @@ def assessment_public(row, today):
     available = mode != "unavailable" and (not attempt or attempt.provider_mode == mode)
     return dict(id=row.id, sequence=row.sequence, milestone_day=row.milestone_day, scheduled_date=row.scheduled_date,
                 original_scheduled_date=row.original_scheduled_date or row.scheduled_date, status=status,
+                rescheduled=any(h.action=="rescheduled" for h in row.history),
                 days_until=(row.scheduled_date-today).days, created_at=row.created_at, updated_at=row.updated_at,
                 version=row.version, attempt=attempt_public(attempt) if attempt else None,
                 provider_mode=attempt.provider_mode if attempt else mode, provider_available=available,
@@ -128,6 +129,7 @@ def summary(rows):
 
 def load_options():
     return (selectinload(AssessmentSchedule.attempts).selectinload(AssessmentAttempt.result),
+            selectinload(AssessmentSchedule.history),
             joinedload(AssessmentSchedule.profile).joinedload(InternProfile.user),
             joinedload(AssessmentSchedule.profile).joinedload(InternProfile.department))
 

@@ -33,3 +33,13 @@ test('fictional project draft, file and version submission with responsive dark 
   await page.getByRole('navigation').getByRole('link',{name:/^Projects$|^Project Workspace$/}).click();
   await expect(page.locator('.ocean-shell')).toHaveAttribute('data-theme','dark');
 });
+
+test('intern creates their own personal contribution using the project workspace',async({page})=>{
+  await page.goto('/preview/intern/projects');
+  await page.getByRole('button',{name:'New contribution'}).click();
+  await page.getByLabel('Project title').fill('My original demo contribution');
+  await page.getByLabel('Project description').fill('A fictional project for the internship.');
+  await page.getByRole('button',{name:'Create contribution'}).click();
+  await expect(page.locator('.project-detail')).toContainText('My original demo contribution');
+  await expect(page.getByRole('button',{name:'Allocate project'})).toHaveCount(0);
+});

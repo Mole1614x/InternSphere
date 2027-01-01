@@ -5,7 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload, selectinload
 from app.models import (User, InternProfile, Department, Attendance, WorkPolicy, TaskAssignment,
-                        AssessmentSchedule, AssessmentAttempt, ProjectAssignment, Project)
+                        AssessmentSchedule, AssessmentAttempt, AssessmentHistory, ProjectAssignment, Project)
 from app.services import work, meriton, timeline
 
 MAX_DAYS = 92
@@ -170,6 +170,10 @@ def collect(db, *, owner=None, department_id=None, intern_id=None, start=None, e
     stmt=select(AssessmentSchedule).options(selectinload(AssessmentSchedule.attempts).joinedload(AssessmentAttempt.result)).where(
         AssessmentSchedule.intern_profile_id.in_(pid),AssessmentSchedule.scheduled_date.between(start,end),
         AssessmentSchedule.status!="cancelled").order_by(AssessmentSchedule.id)
+    rescheduled_ids=set(db.scalars(select(AssessmentHistory.schedule_id).where(
+        AssessmentHistory.action=="rescheduled",
+        AssessmentHistory.schedule_id.in_(stmt.with_only_columns(AssessmentSchedule.id).order_by(None))
+    ))) if wants("assessments") else set()
     for a in bounded(db,stmt) if wants("assessments") else []:
         u=pid[a.intern_profile_id]; p=u.intern_profile
         if not p.joining_date<=a.scheduled_date<=p.end_date: continue
@@ -181,7 +185,7 @@ def collect(db, *, owner=None, department_id=None, intern_id=None, start=None, e
             state="scheduled"  # fictional execution never satisfies an operational obligation
         if state=="scheduled": state="overdue" if a.scheduled_date<today else "due" if a.scheduled_date==today else "upcoming"
         score=float(result.percentage) if result and result.percentage is not None and not excluded and result.provider_mode==("demo" if demo else "real") else None
-        row=dict(id=a.id,title=f"Assessment {a.sequence}",rescheduled=a.scheduled_date!=a.original_scheduled_date,intern_user_id=u.id,intern_name=u.full_name,
+        row=dict(id=a.id,title=f"Assessment {a.sequence}",rescheduled=a.id in rescheduled_ids,intern_user_id=u.id,intern_name=u.full_name,
                  department_id=p.department_id,date=a.scheduled_date,status=state,score=score,
                  provider=attempt.provider_mode if attempt else None,demo_excluded=bool(excluded and attempt.provider_mode=="demo"),other_provider_excluded=bool(excluded and attempt.provider_mode=="real"),
                  provider_failed=bool(attempt and attempt.sync_status=="failed" and not excluded))

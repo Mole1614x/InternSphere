@@ -58,6 +58,7 @@ class AssessmentPublic(BaseModel):
     created_at: datetime
     updated_at: datetime
     original_scheduled_date: date | None = None
+    rescheduled: bool = False
     version: int = 1
     attempt: dict | None = None
     provider_mode: str = "unavailable"

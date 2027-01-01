@@ -199,7 +199,8 @@ def test_personal_project_submission_and_scope(projects):
     assert c.get(I+f'/assignments/{item["id"]}',headers=o).status_code==404
     p=ok(c.get(A+f'/{item["project_id"]}',headers=a))
     assert p["personal"] and p["assignment_count"]==1
-    assert c.post(A+f'/{p["id"]}/allocate',headers=a,json={"version":p["version"],"intern_user_ids":[ids[1]]}).status_code==409
+    denied=c.post(A+f'/{p["id"]}/allocate',headers=a,json={"version":p["version"],"intern_user_ids":[ids[1]]})
+    assert denied.status_code==422 and denied.json()["detail"]=="Personal projects cannot be allocated to other interns."
     path,d=drafts(projects,item)
     d=ok(up(c,i,path,d))
     assert ok(submit(c,i,path,d))["status"]=="submitted"

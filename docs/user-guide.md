@@ -53,7 +53,7 @@ Open Assessments → Manage question banks as admin to create or edit an assessm
 
 ## Phase 8.10 updates
 
-- Intern → **Project Workspace** → **New personal project**: give it a title,
+- Intern → **Project Workspace** → **New contribution**: give it a title,
   description and deadline inside your current internship; then create a draft,
   attach your contribution and submit to admin. Personal projects are not
   allocatable to other interns.
