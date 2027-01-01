@@ -112,7 +112,9 @@ export async function previewWorkRequest(path,options,organizationRequest){
     audit(record,user.id,route.endsWith('/hours')?'hours_correct':'attendance_correct',0,before.attendance_status,record.attendance_status,input.reason);
     return response(row(user,day,true));
   }
-  const force=route.match(/\/admin\/work\/(\d+)\/force-close$/),action=force?'force_close':route.split('/').at(-1).replaceAll('-','_'),user=force?all.find(u=>u.id===Number(force[1])):me;
+  const force=route.match(/\/admin\/work\/(\d+)\/(force-close|status)$/);
+  const action=force?(force[2]==='force-close'||input.status==='launched'?'force_close':input.status==='sign_out'?'check_out':input.status==='active'?(input.session_id?'resume':'check_in'):'invalid'):route.split('/').at(-1).replaceAll('-','_');
+  const user=force?all.find(u=>u.id===Number(force[1])):me;
   if(!['check_in','take_break','resume','check_out','force_close'].includes(action))throw Error('Unsupported preview work request.');
   if(requests.has(input.request_id))return response(getCurrent(user));
   let record=records.get(key(user.id,today())),session=record?.sessions.at(-1),old=session?.status||'not_checked_in';

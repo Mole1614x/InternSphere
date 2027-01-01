@@ -184,3 +184,18 @@ def test_all_six_seeded_banks_and_exact_milestone(assessment):
     assert launched["assessment"]["attempt"]["title"]==body["title"]
     assert len(launched["questions"])==1 and launched["questions"][0]["prompt"]==body["questions"][0]["prompt"]
     assert c.get(I+"/"+str(first["id"]),headers=i).json()["attempt"].get("demo_questions") is None
+
+
+def test_pending_and_rescheduled_filter_aliases(assessment):
+    c,a,i,o,ids,deps,today=assessment
+    first=ok(c.get(I,headers=i))[0]
+    change=ok(c.post(A+f'/{first["id"]}/reschedule',headers=a,json=dict(
+        version=first["version"],reason="Move overdue milestone to today",
+        scheduled_date=str(today),confirmed=True)))
+    assert change["status"]=="due"
+    for alias in ("pending","rescheduled"):
+        schedule=ok(c.get(A,headers=a,params={"intern_user_id":ids[0],"status":alias}))
+        assert [row["id"] for row in schedule["items"]]==[first["id"]]
+        report=ok(c.get("/api/v1/admin/analytics",headers=a,params={
+            "intern_user_id":ids[0],"start":str(today),"end":str(today),"assessment_status":alias}))
+        assert [row["id"] for row in report["records"]["assessments"]]==[first["id"]]

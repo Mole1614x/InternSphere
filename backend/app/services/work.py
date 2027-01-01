@@ -261,7 +261,7 @@ def transition(db, actor, intern_id, action, payload, administrative=False):
         last = max([opened.check_in] + [b.ended_at or b.started_at for b in opened.breaks])
         if now < last:
             conflict("Server clock has not caught up to the previous transition.")
-        if action in ("take_break", "resume") and (now >= opened.cutoff_at or not eligible(user.intern_profile, day)):
+        if action in ("take_break", "resume") and (not user.is_active or now >= opened.cutoff_at or not eligible(user.intern_profile, day)):
             conflict("This session has expired. Check out before starting another session.")
         if action == "take_break":
             if old != "active":

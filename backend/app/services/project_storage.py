@@ -88,13 +88,16 @@ def validate(upload, settings):
                 if not infos or len(infos) > 3000 or sum(x.file_size for x in infos) > 500 * 1024 * 1024:
                     raise ValueError
                 names = set()
+                normalized_names = set()
                 for item in infos:
                     p = item.filename.replace("\\", "/")
-                    if (p.startswith("/") or ".." in p.split("/") or ":" in p or item.flag_bits & 1
+                    normalized = unicodedata.normalize("NFKC", p).casefold().rstrip("/")
+                    if (not normalized or normalized in normalized_names or any(unicodedata.category(c).startswith("C") for c in p) or p.startswith("/") or ".." in p.split("/") or ":" in p or item.flag_bits & 1
                         or item.file_size > max(1024 * 1024, item.compress_size * 200)
                         or (item.external_attr >> 16) & 0o170000 == 0o120000):
                         raise ValueError
                     names.add(p)
+                    normalized_names.add(normalized)
                 if ext in OFFICE and not {"[Content_Types].xml", OFFICE[ext]} <= names: raise ValueError
                 if ext in OFFICE and any("vbaproject" in n.lower() for n in names): raise ValueError
                 # Central-directory validation only. Do not inflate hostile archives.

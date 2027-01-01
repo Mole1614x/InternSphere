@@ -14,7 +14,7 @@ test('fictional project draft, file and version submission with responsive dark 
   await page.getByRole('button',{name:'Submit version 1'}).click();
   await expect(page.locator('.project-detail .project-status').first()).toHaveText('Submitted');
   await page.getByRole('link',{name:'Admin preview'}).click();
-  await page.getByRole('navigation').getByRole('link',{name:'Projects',exact:true}).click();
+  await page.getByRole('navigation').getByRole('link',{name:/^Projects$|^Project Workspace$/}).click();
   await page.getByRole('button',{name:'Assignments & reviews'}).click();
   await page.locator('.project-card').filter({hasText:'ML classification study'}).getByRole('button',{name:'View details'}).click();
   await page.getByLabel('Review decision').selectOption('revision_required');
@@ -23,13 +23,23 @@ test('fictional project draft, file and version submission with responsive dark 
   await page.getByRole('button',{name:'Request revision',exact:true}).click();
   await expect(page.locator('.project-detail .project-status').first()).toHaveText('Revision required');
   await page.getByRole('link',{name:'Intern preview'}).click();
-  await page.getByRole('navigation').getByRole('link',{name:'Projects',exact:true}).click();
+  await page.getByRole('navigation').getByRole('link',{name:/^Projects$|^Project Workspace$/}).click();
   await page.locator('.project-card').filter({hasText:'ML classification study'}).getByRole('button',{name:'View details'}).click();
   await expect(page.getByText('Please refine this fictional report.',{exact:true})).toBeVisible();
   await page.setViewportSize({width:360,height:800});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.setViewportSize({width:1440,height:900});
   await page.getByRole('navigation').getByRole('link',{name:'Settings',exact:true}).click();
   await page.getByRole('button',{name:'Ocean Dark'}).click();
-  await page.getByRole('navigation').getByRole('link',{name:'Projects',exact:true}).click();
+  await page.getByRole('navigation').getByRole('link',{name:/^Projects$|^Project Workspace$/}).click();
   await expect(page.locator('.ocean-shell')).toHaveAttribute('data-theme','dark');
+});
+
+test('intern creates their own personal contribution using the project workspace',async({page})=>{
+  await page.goto('/preview/intern/projects');
+  await page.getByRole('button',{name:'New contribution'}).click();
+  await page.getByLabel('Project title').fill('My original demo contribution');
+  await page.getByLabel('Project description').fill('A fictional project for the internship.');
+  await page.getByRole('button',{name:'Create contribution'}).click();
+  await expect(page.locator('.project-detail')).toContainText('My original demo contribution');
+  await expect(page.getByRole('button',{name:'Allocate project'})).toHaveCount(0);
 });

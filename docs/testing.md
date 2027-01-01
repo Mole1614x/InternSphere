@@ -80,3 +80,13 @@ The revised assessment suite covers department defaults, milestone overrides, ow
 ## Phase 8.9 release-gate additions
 
 The backend workflow simulates Supabase direct API role grants, tests migration 0012 restrictions, private scanner destination validation and required production remote database encryption. The dedicated loopback real ClamAV signature fixture runs after the standard suite; it intentionally skips in ordinary runs. This checks actual scanner detection using harmless synthetic text and an isolated single-test signature, not production scanning. CI remains separate from live Supabase backup, production file object integrity and production host responsiveness.
+
+## Phase 8.10
+
+GitHub Actions adds the clean Compose evaluator smoke, including a generated
+seed, mandatory password changes, RBAC, same-origin proxy, department-specific
+assessment milestones and project creation. The backend suite adds format
+round trips and independent/combined analytics dimensions; the existing full
+suite continues to verify migration drift, restore, scanner, authentication,
+timed assessments and file review. Browser screenshots use fictional preview
+data. Linux CI does not substitute for physical macOS/Windows device tests.

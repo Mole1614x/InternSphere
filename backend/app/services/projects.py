@@ -79,6 +79,45 @@ def create(db, actor, payload):
     db.add(p); db.flush(); audit(db,actor,p,"created")
     save(db); return project_public(p)
 
+def personal_project(db, actor, payload):
+    # Lock the same account as other intern mutations; derive ownership and
+    # department from the authenticated profile, never the submitted body.
+    expected = actor.auth_version
+    user = db.scalar(select(User).where(User.id == actor.id).with_for_update().execution_options(populate_existing=True))
+    if not user or not user.is_active or user.must_change_password or user.auth_version != expected:
+        fail("Intern account unavailable.", 403)
+    profile = user.intern_profile
+    today = organization_today()
+    if not profile or not profile.joining_date <= today <= profile.end_date or not today <= payload.deadline <= profile.end_date:
+        fail("Choose a deadline within your active internship.", 422)
+    department = db.get(Department, profile.department_id)
+    if not department or not department.is_active:
+        fail("Your department is unavailable for new projects.", 422)
+    count = db.scalar(select(func.count(Project.id)).where(Project.created_by_id == actor.id, Project.archived_at.is_(None)))
+    if count >= 20:
+        fail("Personal project limit reached; ask an administrator to archive finished projects.", 429)
+    if db.scalar(select(Project.id).where(Project.created_by_id == actor.id, Project.archived_at.is_(None),
+                                           func.lower(Project.title) == payload.title.lower())):
+        fail("A personal project with this title already exists.")
+    p = Project(title=payload.title, description=payload.description, objectives=payload.description,
+                instructions="Submit the individual contribution for administrative review.",
+                deliverables="Project files or a repository link", department_id=profile.department_id,
+                available_on=today, deadline=payload.deadline, original_deadline=payload.deadline,
+                created_by_id=actor.id)
+    db.add(p); db.flush(); audit(db, actor, p, "created", personal=True)
+    a = Assignment(project_id=p.id, intern_profile_id=profile.id, assigned_by_id=actor.id,
+                   assigned_on=today, deadline=payload.deadline, original_deadline=payload.deadline)
+    db.add(a); db.flush(); audit(db, actor, p, "assigned", a, personal=True)
+    aid = a.id
+    save(db)
+    return detail(db, actor, aid)
+
+
+def is_personal(db, project):
+    creator = db.get(User, project.created_by_id)
+    return bool(creator and creator.role.code == "intern")
+
+
 def edit(db,actor,id,payload):
     p=lock_project(db,id); project_open(p); require_version(p,payload)
     changes={}
@@ -106,6 +145,7 @@ def edit(db,actor,id,payload):
 
 def allocate(db,actor,id,payload):
     p=lock_project(db,id); project_open(p); require_version(p,payload)
+    if is_personal(db,p): fail("Personal projects cannot be allocated to other interns.",422)
     today=organization_today()
     if p.deadline<today: fail("Extend the expired project deadline before allocation.",422)
     if payload.all_department and (not payload.confirm or payload.intern_user_ids): fail("Confirm department-wide allocation.",422)

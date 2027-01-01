@@ -10,7 +10,7 @@ from sqlalchemy import select, func, or_, and_
 from sqlalchemy.orm import joinedload
 from app.api.dependencies import AdminUser, InternUser, DBSession
 from app.models import Project, ProjectAssignment as Assignment, ProjectSubmission as Submission, ProjectHistory as History, InternProfile, User
-from app.schemas.project import ProjectCreate, ProjectEdit, Allocate, Deadline, Archive, Draft, Submit, Review, Version
+from app.schemas.project import ProjectCreate, PersonalProjectCreate, ProjectEdit, Allocate, Deadline, Archive, Draft, Submit, Review, Version
 from app.services import projects as svc, project_storage as storage
 from app.services.timeline import organization_today
 from app.models.project import STATES
@@ -111,11 +111,15 @@ def intern_dashboard(intern:InternUser,db:DBSession):return snapshot(db,intern.i
 @router.post("/admin/projects",status_code=201)
 def create(payload:ProjectCreate,admin:AdminUser,db:DBSession):return svc.create(db,admin,payload)
 
+@router.post("/intern/projects",status_code=201)
+def create_personal(payload:PersonalProjectCreate,intern:InternUser,db:DBSession):
+    return svc.personal_project(db,intern,payload)
+
 @router.get("/admin/projects/{project_id:int}")
 def project_detail(project_id:int,admin:AdminUser,db:DBSession):
     p=db.get(Project,project_id)
     if not p:svc.fail("Project not found.",404)
-    return {**svc.project_public(p),"assignment_count":db.scalar(select(func.count(Assignment.id)).where(Assignment.project_id==project_id)),
+    return {**svc.project_public(p),"personal":svc.is_personal(db,p),"assignment_count":db.scalar(select(func.count(Assignment.id)).where(Assignment.project_id==project_id)),
             "history":[dict(id=h.id,actor_id=h.actor_id,action=h.action,changes=h.changes,created_at=h.created_at)
                 for h in db.scalars(select(History).where(History.project_id==project_id,History.assignment_id.is_(None)).order_by(History.id.desc()).limit(100))]}
 

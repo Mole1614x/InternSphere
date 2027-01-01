@@ -22,6 +22,11 @@ class ProjectCreate(Command):
     available_on: date
     deadline: date
 
+class PersonalProjectCreate(Command):
+    title: Title
+    description: Content
+    deadline: date
+
 class Version(Command):
     version: int = Field(gt=0)
 

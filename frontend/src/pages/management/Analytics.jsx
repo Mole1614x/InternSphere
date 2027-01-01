@@ -1,4 +1,5 @@
-import {useState} from 'react';
+import {useState,lazy,Suspense} from 'react';
+const HoursChart=lazy(()=>import('./HoursChart.jsx'));
 import {Link,useOutletContext} from 'react-router-dom';
 import GlassCard from '../../components/ocean/GlassCard.jsx';
 import {Heading,query,useManagementFeed,useManagementRequest,Notice} from './shared.jsx';
@@ -12,7 +13,7 @@ const label=s=>String(s??'—').replaceAll('_',' ');
 const hours=n=>n==null?'—':(n/3600).toFixed(1)+' h';
 const kinds=['attendance','work','tasks','assessments','projects','intern','department','completion'];
 const states={attendance_status:['present','absent','on_leave','non_working','unmarked','future'],task_status:['not_started','in_progress','pending','blocked','completed'],
-  assessment_status:['upcoming','due','overdue','in_progress','submitted','evaluation_pending','completed','bypassed'],
+  assessment_status:['upcoming','pending','overdue','in_progress','submitted','evaluation_pending','completed','bypassed','rescheduled'],
   project_status:['assigned','draft','submitted','under_review','revision_required','approved']};
 function Metric({title,value,note}){return <div className="analytics-metric"><small>{title}</small><strong>{value==='—'?value:<RedNumber value={String(value)}/>}</strong><span>{note}</span></div>}
 function Select({title,value,change,options}){return <label>{title}<select aria-label={title} value={value||''} onChange={e=>change(e.target.value)}>{options.map(o=><option value={o[0]} key={o[0]}>{o[1]}</option>)}</select></label>}
@@ -25,7 +26,13 @@ function DataTable({rows,columns,total,page:serverPage,onPageChange,loading=fals
     {count>0&&<div className="management-pagination"><span>{count} records · Page {p+1} of {pages}</span><div><button className="outline-button" disabled={!p||loading} onClick={()=>change(p-1)}>Previous</button><button className="outline-button" disabled={p>=pages-1||loading} onClick={()=>change(p+1)}>Next</button></div></div>}
   </>;
 }
-function Trend({rows}){let max=Math.max(1,...rows.flatMap(r=>[r.attendance.productive_seconds,r.attendance.target_seconds]));return <GlassCard className="management-form"><h2>Productive hours and target</h2>{rows.length?<><div className="analytics-legend"><span><i/> Productive time</span><span><i/> Target</span></div><div className="analytics-trend" role="group" aria-label="Working hours by reporting period">{rows.map(r=><div className="analytics-trend-row" key={r.date}><span>{r.date}</span><div><div className="analytics-track"><i style={{width:100*r.attendance.productive_seconds/max+'%'}}/></div><div className="analytics-track target"><i style={{width:100*r.attendance.target_seconds/max+'%'}}/></div></div><span>{hours(r.attendance.productive_seconds)} / {hours(r.attendance.target_seconds)}</span></div>)}</div><details><summary>Period totals and completion trends</summary><DataTable rows={rows} columns={[[ "date","Period start"],["attendance","Work",a=>hours(a.productive_seconds)],["tasks","Tasks",a=>pct(a.completion_percentage)],["assessments","Assessments",a=>pct(a.completion_percentage)],["assessments","Avg score",a=>pct(a.average_percentage)],["projects","Projects",a=>pct(a.completion_percentage)]]}/></details></>:<p>No historical data in this period.</p>}</GlassCard>}
+function Trend({rows}){
+  const chart=rows.map(r=>({date:r.date,productive:r.attendance.productive_seconds/3600,target:r.attendance.target_seconds/3600}));
+  return <GlassCard className="management-form"><h2>Productive hours and target</h2>{rows.length?<><div className="analytics-legend"><span><i/> Productive time</span><span><i/> Target</span></div>
+    <div className="analytics-chart-scroll" role="group" aria-label="Working hours by reporting period" style={{overflowX:'auto'}}>
+      <Suspense fallback={<p role="status">Loading chart…</p>}><HoursChart chart={chart}/></Suspense>
+    </div><details><summary>Period totals and completion trends</summary><DataTable rows={rows} columns={[["date","Period start"],["attendance","Work",a=>hours(a.productive_seconds)],["attendance","Target",a=>hours(a.target_seconds)],["tasks","Tasks",a=>pct(a.completion_percentage)],["assessments","Assessments",a=>pct(a.completion_percentage)],["assessments","Avg score",a=>pct(a.average_percentage)],["projects","Projects",a=>pct(a.completion_percentage)]]}/></details></>:<p>No historical data in this period.</p>}</GlassCard>
+}
 export default function Analytics(){
   const {role,base,preview}=useOutletContext(),admin=role==='admin';const {scope,publish}=useIslandActivities(),request=useManagementRequest();
   const today=todayISO(),[draft,setDraft]=useState({start:today.slice(0,7)+'-01',end:today,period:'week'}),[filters,setFilters]=useState(draft),[rev,setRev]=useState(0);

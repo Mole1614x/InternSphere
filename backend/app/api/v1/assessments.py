@@ -14,7 +14,7 @@ from app.services import assessments as svc, meriton, demo_assessments as bank
 from app.services.timeline import organization_today
 
 router = APIRouter(tags=["Assessment management"])
-State = Literal["upcoming","due","overdue","in_progress","submitted","evaluation_pending","completed","bypassed"]
+State = Literal["upcoming","due","overdue","in_progress","submitted","evaluation_pending","completed","bypassed","pending","rescheduled"]
 
 
 def base_query():
@@ -80,7 +80,9 @@ def organization_calendar(admin:AdminUser,db:DBSession,department_id:int|None=No
     if sequence is not None: stmt=stmt.where(Schedule.sequence==sequence)
     if date_from: stmt=stmt.where(Schedule.scheduled_date>=date_from)
     if date_to: stmt=stmt.where(Schedule.scheduled_date<=date_to)
-    if status: stmt=stmt.where(state_expression(today)==status)
+    if status=="pending": stmt=stmt.where(state_expression(today)=="due")
+    elif status=="rescheduled": stmt=stmt.where(Schedule.history.any(History.action=="rescheduled"))
+    elif status: stmt=stmt.where(state_expression(today)==status)
     if evaluation_status=="awaiting": stmt=stmt.where(Schedule.status.in_(["submitted","evaluation_pending"]))
     if evaluation_status=="evaluated": stmt=stmt.where(Schedule.attempts.any(Attempt.result.has()))
     if evaluation_status=="not_evaluated": stmt=stmt.where(~Schedule.attempts.any(Attempt.result.has()),Schedule.status.not_in(["submitted","evaluation_pending"]))

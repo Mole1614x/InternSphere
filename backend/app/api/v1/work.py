@@ -6,7 +6,7 @@ from sqlalchemy import select
 from app.api.dependencies import AdminUser, InternUser, DBSession
 from app.api.v1.interns import find_intern
 from app.models import WorkPolicy, WorkSession
-from app.schemas.work import Command, Transition, ForceClose, AttendanceCorrection, HoursCorrection, PolicyUpdate, WorkState, AttendanceState
+from app.schemas.work import Command, Transition, ForceClose, AdminStatusChange, AttendanceCorrection, HoursCorrection, PolicyUpdate, WorkState, AttendanceState
 from app.services import work as svc
 
 router = APIRouter(tags=["Work hours & attendance"])
@@ -106,6 +106,16 @@ def record_details(intern_id: int, day: date, admin: AdminUser, db: DBSession):
 @router.post("/admin/work/{intern_id}/force-close")
 def force_close(intern_id: int, payload: ForceClose, admin: AdminUser, db: DBSession):
     return svc.transition(db, admin, intern_id, "force_close", payload, administrative=True)
+
+
+@router.post("/admin/work/{intern_id}/status")
+def change_status(intern_id: int, payload: AdminStatusChange, admin: AdminUser, db: DBSession):
+    # Active means starting now or resuming an existing break. Launched and
+    # Sign Out both close work but retain distinct audit actions.
+    action = {"launched": "force_close", "sign_out": "check_out"}.get(payload.status)
+    if payload.status == "active":
+        action = "resume" if payload.session_id is not None else "check_in"
+    return svc.transition(db, admin, intern_id, action, payload, administrative=True)
 
 
 @router.put("/admin/attendance")

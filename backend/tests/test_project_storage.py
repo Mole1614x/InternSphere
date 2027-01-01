@@ -102,3 +102,18 @@ def test_real_clamd_signature_fixture():
     scanner = storage.ClamdScanner("127.0.0.1", 3310, 15)
     assert scanner.scan(BytesIO(b"ordinary fictional clean project text")) == "cleared"
     assert scanner.scan(BytesIO(b"INTERN_SPHERE_QA_SIGNATURE_ONLY")) == "rejected"
+
+
+def test_archive_rejects_case_colliding_member_paths():
+    from io import BytesIO
+    from types import SimpleNamespace
+    import zipfile
+    from fastapi import HTTPException
+    raw=BytesIO()
+    with zipfile.ZipFile(raw,"w") as z:
+        z.writestr("Report.txt","first")
+        z.writestr("report.txt","second")
+    raw.seek(0)
+    upload=SimpleNamespace(filename="collision.zip",content_type="application/zip",file=raw)
+    with pytest.raises(HTTPException,match="unsafe archive"):
+        storage.validate(upload,Settings(_env_file=None))

@@ -1,4 +1,4 @@
-export const label=s=>({due:'Due today',evaluation_pending:'Evaluation pending',in_progress:'In progress'}[s]||String(s||'').replaceAll('_',' ').replace(/^./,c=>c.toUpperCase()));
+export const label=s=>({due:'Pending (due today)',pending:'Pending (due today)',evaluation_pending:'Evaluation pending',in_progress:'In progress'}[s]||String(s||'').replaceAll('_',' ').replace(/^./,c=>c.toUpperCase()));
 export function assessmentTiming(item) {
   if(!['upcoming','due','overdue'].includes(item.status)) return label(item.status);
   if(item.days_until===0) return 'Due today';

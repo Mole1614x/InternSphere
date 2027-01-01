@@ -8,7 +8,7 @@ from sqlalchemy import delete, select, func
 from app.db.connection import get_session_factory
 from app.models import Attendance, WorkPolicy, WorkSession, WorkBreak, WorkHistory
 from app.services import work as svc
-from test_tasks_postgresql import workspace  # real role/auth fixtures
+from test_tasks_postgresql import workspace, pytestmark  # real role/auth fixtures
 
 INTERN = "/api/v1/intern/work"
 ADMIN = "/api/v1/admin/work"
@@ -263,3 +263,28 @@ def test_deactivation_races_work_transition(work):
     row=successful(c.get(ADMIN+f"/records/{ids[0]}/{today}",headers=a))
     assert row["sessions"][0]["status"]=="checked_out"
     assert c.get(INTERN+"/current",headers=i).status_code==401
+
+
+def test_administrator_status_commands_audited(work):
+    (c,a,i,o,ids,deps,today),now=work
+    path=ADMIN+f"/{ids[0]}/status"
+    def command(status, state=None, headers=a, **extra):
+        body=dict(request_id=str(uuid4()),status=status,reason="Confirmed administrative correction",confirm=True)|extra
+        if state: body.update(session_id=state["session"]["id"],version=state["session"]["version"])
+        return c.post(path,headers=headers,json=body)
+    assert command("active",headers=i).status_code==403
+    assert command("active",confirm=False).status_code==422
+    state=successful(command("active"))
+    now[0]+=timedelta(minutes=30)
+    state=successful(post(c,i,"take-break",state))
+    now[0]+=timedelta(minutes=10)
+    state=successful(command("active",state))
+    now[0]+=timedelta(minutes=30)
+    result=successful(command("sign_out",state))
+    assert result["productive_seconds"]==3600 and result["break_seconds"]==600
+    state=successful(command("active"))
+    now[0]+=timedelta(minutes=10)
+    assert successful(command("launched",state))["status"]=="checked_out"
+    history=successful(c.get(ADMIN+f"/records/{ids[0]}/{today}",headers=a))["history"]
+    assert {r["action"] for r in history} >= {"check_in","resume","check_out","force_close"}
+    assert all(r["actor_id"] and r["reason"] for r in history if r["action"]!="take_break")

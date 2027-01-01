@@ -51,6 +51,13 @@ export function previewProjectRequest(path,options,interns,departments,today,pag
     }
     return clone(paginated(projects.filter(x=>(!p.get('department_id')||String(x.department_id)===p.get('department_id'))&&(!p.get('q')||x.title.toLowerCase().includes(p.get('q').toLowerCase()))&&(!p.get('archived')||String(Boolean(x.archived_at))===p.get('archived'))),p));
   }
+  if(!parts.length&&!admin&&method==='POST'){
+    const user=interns.find(u=>u.id===1);
+    if(!body.title?.trim()||!body.description?.trim()||body.deadline<day||body.deadline>user.intern_profile.end_date)error('Choose a title, description and eligible deadline.');
+    if(projects.some(p=>p.personal&&p.title.toLowerCase()===body.title.toLowerCase()&&!p.archived_at))error('Personal project already exists.');
+    const project=makeProject(nextProject++,{...body,personal:true,department_id:user.intern_profile.department.id,available_on:day,objectives:body.description,instructions:'Submit for administrative review.',deliverables:'Project files or a repository link'});
+    projects.push(project);const a=makeAssignment(project,user,nextAssignment++);assignments.push(a);event(a,'assigned',{personal:true});return clone(shape(a,true));
+  }
   if((!parts.length&&!admin)||(admin&&parts[0]==='assignments'&&parts.length===1)){
     const filter=(a)=>{const project=getProject(a.project_id),q=(p.get('q')||'').toLowerCase();return (admin||a.intern_user_id===1)&&(!q||(project.title+' '+a.intern_name).toLowerCase().includes(q))&&(!p.get('status')||p.get('status')===a.status)&&(!p.get('project_id')||Number(p.get('project_id'))===a.project_id)&&(!p.get('department_id')||Number(p.get('department_id'))===project.department_id)&&(!p.get('intern_user_id')||Number(p.get('intern_user_id'))===a.intern_user_id)&&(!p.get('archived')||String(Boolean(project.archived_at))===p.get('archived'));};
     return clone(paginated(assignments.filter(filter).map(a=>shape(a)),p));
@@ -61,6 +68,7 @@ export function previewProjectRequest(path,options,interns,departments,today,pag
     if(project.archived_at)error('Archived project is read-only.');
     check(project,body.version);
     if(parts[1]==='allocate'){
+      if(project.personal)error('Personal projects cannot be allocated to other interns.');
       if(body.all_department&&!body.confirm)error('Confirm department allocation.');
       const people=interns.filter(u=>u.is_active&&u.intern_profile.department.id===project.department_id&&u.intern_profile.end_date>=project.deadline&&u.intern_profile.joining_date<=project.deadline&&(body.all_department||body.intern_user_ids.includes(u.id)));
       if(!body.all_department&&people.length!==body.intern_user_ids.length)error('Choose eligible interns.');

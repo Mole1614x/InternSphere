@@ -6,12 +6,49 @@ InternSphere is an internship management and workspace platform for administrato
 
 ## Technology stack
 
-- Frontend: React, Vite, Tailwind CSS, Lucide icons, CSS-based charts
+- Frontend: React, Vite, Tailwind CSS, Lucide icons, Recharts (lazy-loaded analytics)
 - Backend: Python, FastAPI
 - Database: PostgreSQL, SQLAlchemy, Alembic
 - Authentication: JWT with secure password hashing and role-based access
 - Testing: pytest, Node test runner, Playwright, GitHub Actions
 - Version control: Git and GitHub
+- Local evaluator deployment: Docker Compose, Nginx reverse proxy, persistent PostgreSQL and private files
+
+## Quick start for the evaluator (local, complete stack)
+
+Install Docker Desktop (macOS/Windows) or Docker Engine + Compose v2 (Linux),
+Git and OpenSSL. On macOS use Terminal; on Windows use Git Bash or WSL.
+Clone the repository and run from its root:
+
+```bash
+git clone https://github.com/Mole1614x/InternSphere.git
+cd InternSphere
+./scripts/start-demo.sh
+```
+
+Open **http://localhost:5173**. Two fictional test accounts are created once:
+
+| Role | Email | Initial password |
+|---|---|---|
+| Administrator | admin@intersphere.example.com | DEMO_ADMIN_PASSWORD in local .env.demo |
+| Intern | intern@intersphere.example.com | DEMO_INTERN_PASSWORD in local .env.demo |
+
+Read your private `.env.demo` locally; change the password at first login. No
+shared password or cloud secret is committed. Keep the file private. Six sample
+interns, two tasks per intern, automatic 15-day milestones and six department
+question banks are generated from the local installation date. Assessment
+scores are earned from actual attempts. The local demo accepts only fictional
+files; it deliberately does not claim malware-scanner clearance.
+
+Stop and retain data: `docker compose --env-file .env.demo -f compose.demo.yaml down`.
+Restart with the same script. To intentionally destroy **only this disposable
+demo** and all its data, use `docker compose --env-file .env.demo -f compose.demo.yaml down -v`
+then remove `.env.demo` and rerun the script. Never run that reset against a
+production database. The legacy DB-only `compose.yaml` remains for developers.
+
+See [Phase 8.10](phases/Phase-8.10.md), [submission checklist and walkthrough](docs/submission.md),
+[requirement traceability](docs/traceability.md) and [database schema](docs/database.md) and [module screenshots](docs/screenshots/README.md).
+The hosted site is independent of this evaluator setup and may run an older release.
 
 ## Hosted application and handover
 
